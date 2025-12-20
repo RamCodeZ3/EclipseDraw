@@ -1,12 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 
-
-export function useCanvasDraw(canvasRef: React.RefObject<HTMLCanvasElement | null>) {
-  const [isDrawing, setIsDrawing] = useState(false);
+export function useCanvasDraw(
+  canvasRef: React.RefObject<HTMLCanvasElement | null>,
+  enabled: boolean
+) {
+  const isDrawing = useRef(false);
 
   useEffect(() => {
+    if (!enabled) return;
+
     const canvas = canvasRef.current;
     if (!canvas) return;
+
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
@@ -22,20 +27,22 @@ export function useCanvasDraw(canvasRef: React.RefObject<HTMLCanvasElement | nul
     };
 
     const startDraw = (event: MouseEvent) => {
-      setIsDrawing(true);
+      isDrawing.current = true;
       const { x, y } = getCoords(event);
       ctx.beginPath();
       ctx.moveTo(x, y);
     };
 
     const continueDraw = (event: MouseEvent) => {
-      if (!isDrawing) return;
+      if (!isDrawing.current) return;
       const { x, y } = getCoords(event);
       ctx.lineTo(x, y);
       ctx.stroke();
     };
 
-    const stopDraw = () => setIsDrawing(false);
+    const stopDraw = () => {
+      isDrawing.current = false;
+    };
 
     canvas.addEventListener("mousedown", startDraw);
     canvas.addEventListener("mousemove", continueDraw);
@@ -48,7 +55,5 @@ export function useCanvasDraw(canvasRef: React.RefObject<HTMLCanvasElement | nul
       canvas.removeEventListener("mouseup", stopDraw);
       canvas.removeEventListener("mouseleave", stopDraw);
     };
-  }, [canvasRef, isDrawing]);
-
-  return { isDrawing, setIsDrawing };
+  }, [enabled, canvasRef]);
 }

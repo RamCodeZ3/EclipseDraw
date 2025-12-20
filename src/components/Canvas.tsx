@@ -1,9 +1,15 @@
-import { useRef } from "react";
-import { useCanvasDraw } from "../utils/useCanvasDraw";
+import { useEffect, useRef } from "react";
+import { useCanvasDraw } from "../utils/draw.utils";
+import { useActionStore } from "../store/action.store"
+import { useSquareDraw } from "../utils/square.utils";
+
 
 export default function Canvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  useCanvasDraw(canvasRef);
+  const { currentAction } = useActionStore();
+  useCanvasDraw(canvasRef, currentAction === 'draw');
+  useSquareDraw(canvasRef, currentAction === 'square');
+  
 
   return (
     <canvas
