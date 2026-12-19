@@ -1,0 +1,323 @@
+import { create } from 'zustand'
+import type { Box, Element, Point, ShapeElement, ShapeKind, Style, ThemeName, Tool, View } from '../types'
+import { boundsOf, boundsOfAll, center, intersects, linkPoints, moveElement, toMap } from '../lib/geometry'
+import { cloneElements, DEFAULT_STYLE, makeLink, makeShape, makeText, newId } from '../lib/create'
+import { heightForText } from '../lib/shapes'
+import { textSize } from '../lib/text'
+
+export type Side = 'top' | 'right' | 'bottom' | 'left'
+export type AlignTo = 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom'
+
+const HISTORY_LIMIT = 100
+const MIN_ZOOM = 0.1
+const MAX_ZOOM = 5
+export const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z))
+
+type Data = {
+  name: string
+  elements: Element[]
+  selection: string[]
+  tool: Tool
+  style: Style
+  view: View
+  theme: ThemeName
+  libraryOpen: boolean
+  editingId: string | null
+  /** true mientras se dibuja o arrastra: los paneles se apagan. */
+  busy: boolean
+  past: Element[][]
+  future: Element[][]
+  viewport: { w: number; h: number }
+  /** Aviso breve al pie de la pantalla. */
+  notice: string | null
+}
+
+type Actions = {
+  set: (patch: Partial<Data>) => void
+  setTool: (tool: Tool) => void
+  /** Cambia los elementos como un paso que se puede deshacer. */
+  change: (update: (elements: Element[]) => Element[], selection?: string[]) => void
+  /** Cierra un gesto: guarda en el historial el estado que había antes. */
+  commit: (before: Element[]) => void
+  undo: () => void
+  redo: () => void
+  select: (ids: string[]) => void
+  selectAll: () => void
+  remove: (ids?: string[]) => void
+  duplicate: () => void
+  paste: (elements: Element[]) => void
+  nudge: (dx: number, dy: number) => void
+  reorder: (to: 'front' | 'back') => void
+  group: () => void
+  ungroup: () => void
+  align: (to: AlignTo) => void
+  applyStyle: (patch: Partial<Style>) => void
+  insertShape: (kind: ShapeKind, at?: Point) => void
+  addConnected: (id: string, side: Side) => void
+  startTextAt: (p: Point) => void
+  setText: (id: string, text: string) => void
+  load: (name: string, elements: Element[]) => void
+  zoomTo: (zoom: number, at?: Point) => void
+  fit: () => void
+}
+
+export type EditorState = Data & Actions
+
+/** Añade a los ids el resto de los grupos a los que pertenecen. */
+export function withGroups(ids: string[], elements: Element[]): string[] {
+  const picked = new Set(ids)
+  const groups = new Set(elements.filter((e) => picked.has(e.id) && e.groupId).map((e) => e.groupId))
+  if (!groups.size) return ids
+  return elements.filter((e) => picked.has(e.id) || (e.groupId && groups.has(e.groupId))).map((e) => e.id)
+}
+
+/** Quita los elementos y deja sueltas, donde estaban, las flechas que los usaban. */
+export function withoutElements(elements: Element[], ids: Set<string>): Element[] {
+  const map = toMap(elements)
+  return elements.filter((e) => !ids.has(e.id)).map((e) => {
+    if (e.type !== 'link') return e
+    const loseStart = !!e.startId && ids.has(e.startId)
+    const loseEnd = !!e.endId && ids.has(e.endId)
+    if (!loseStart && !loseEnd) return e
+    const points = linkPoints(e, map)
+    return {
+      ...e,
+      ...(loseStart ? { startId: undefined, start: points[0] } : {}),
+      ...(loseEnd ? { endId: undefined, end: points[points.length - 1] } : {}),
+    }
+  })
+}
+
+function applyText(el: Element, text: string): Element {
+  if (el.type === 'text') return { ...el, text, ...textSize(text, el.fontSize) }
+  if (el.type === 'shape') {
+    const next = { ...el, text }
+    return { ...next, h: heightForText(next) }
+  }
+  return el.type === 'link' ? { ...el, text } : el
+}
+
+function styled(el: Element, p: Partial<Style>): Element {
+  const common = {
+    ...(p.stroke !== undefined ? { stroke: p.stroke } : {}),
+    ...(p.strokeWidth !== undefined ? { strokeWidth: p.strokeWidth } : {}),
+    ...(p.rough !== undefined ? { rough: p.rough } : {}),
+  }
+  if (el.type === 'draw') return { ...el, ...common }
+  const font = p.fontSize !== undefined ? { fontSize: p.fontSize } : {}
+  if (el.type === 'link') return { ...el, ...common, ...font, ...(p.route ? { route: p.route } : {}) }
+  if (el.type === 'text') return applyText({ ...el, ...common, ...font }, el.text)
+  return applyText({ ...el, ...common, ...font, ...(p.fill !== undefined ? { fill: p.fill } : {}) }, el.text)
+}
+
+export const useEditor = create<EditorState>((set, get) => {
+  const viewCenter = (): Point => {
+    const { view, viewport } = get()
+    return { x: (viewport.w / 2 - view.x) / view.zoom, y: (viewport.h / 2 - view.y) / view.zoom }
+  }
+  const selected = () => {
+    const { elements, selection } = get()
+    const ids = new Set(selection)
+    return elements.filter((e) => ids.has(e.id))
+  }
+
+  return {
+    name: 'Sin título',
+    elements: [],
+    selection: [],
+    tool: 'select',
+    style: DEFAULT_STYLE,
+    view: { x: 0, y: 0, zoom: 1 },
+    theme: 'eclipse',
+    libraryOpen: false,
+    editingId: null,
+    busy: false,
+    past: [],
+    future: [],
+    viewport: { w: 1280, h: 720 },
+    notice: null,
+
+    set: (patch) => set(patch),
+    setTool: (tool) => set((s) => ({ tool, selection: tool === 'select' ? s.selection : [] })),
+
+    change: (update, selection) => {
+      const before = get().elements
+      set({ elements: update(before), ...(selection ? { selection } : {}) })
+      get().commit(before)
+    },
+    commit: (before) => set((s) =>
+      before === s.elements ? s : { past: [...s.past.slice(1 - HISTORY_LIMIT), before], future: [] }),
+    undo: () => set((s) => {
+      const last = s.past[s.past.length - 1]
+      if (!last) return s
+      return {
+        elements: last, past: s.past.slice(0, -1), future: [s.elements, ...s.future],
+        selection: [], editingId: null,
+      }
+    }),
+    redo: () => set((s) => {
+      const [next, ...future] = s.future
+      if (!next) return s
+      return { elements: next, future, past: [...s.past, s.elements], selection: [], editingId: null }
+    }),
+
+    select: (ids) => set((s) => ({ selection: withGroups(ids, s.elements) })),
+    selectAll: () => set((s) => ({ tool: 'select', selection: s.elements.map((e) => e.id) })),
+
+    remove: (ids = get().selection) => {
+      if (ids.length) get().change((els) => withoutElements(els, new Set(ids)), [])
+    },
+    duplicate: () => {
+      const copies = cloneElements(selected(), 24, 24)
+      if (copies.length) get().change((els) => [...els, ...copies], copies.map((c) => c.id))
+    },
+    paste: (elements) => {
+      const box = boundsOfAll(elements, toMap(elements))
+      if (!box) return
+      const from = center(box)
+      const to = viewCenter()
+      const copies = cloneElements(elements, to.x - from.x, to.y - from.y)
+      get().change((els) => [...els, ...copies], copies.map((c) => c.id))
+      set({ tool: 'select' })
+    },
+    nudge: (dx, dy) => {
+      const ids = new Set(get().selection)
+      if (ids.size) get().change((els) => els.map((e) => (ids.has(e.id) ? moveElement(e, dx, dy) : e)))
+    },
+    reorder: (to) => {
+      const ids = new Set(get().selection)
+      if (!ids.size) return
+      get().change((els) => {
+        const picked = els.filter((e) => ids.has(e.id))
+        const rest = els.filter((e) => !ids.has(e.id))
+        return to === 'front' ? [...rest, ...picked] : [...picked, ...rest]
+      })
+    },
+    group: () => {
+      const ids = new Set(get().selection)
+      if (ids.size < 2) return
+      const groupId = newId()
+      get().change((els) => els.map((e) => (ids.has(e.id) ? { ...e, groupId } : e)))
+    },
+    ungroup: () => {
+      if (!selected().some((e) => e.groupId)) return
+      const ids = new Set(get().selection)
+      get().change((els) => els.map((e) => (ids.has(e.id) ? { ...e, groupId: undefined } : e)))
+    },
+    align: (to) => {
+      const map = toMap(get().elements)
+      const movable = selected().filter((e) => e.type !== 'link')
+      const all = boundsOfAll(movable, map)
+      if (!all || movable.length < 2) return
+      const offset = (b: Box): [number, number] => {
+        switch (to) {
+          case 'left': return [all.x - b.x, 0]
+          case 'centerX': return [all.x + all.w / 2 - b.x - b.w / 2, 0]
+          case 'right': return [all.x + all.w - b.x - b.w, 0]
+          case 'top': return [0, all.y - b.y]
+          case 'centerY': return [0, all.y + all.h / 2 - b.y - b.h / 2]
+          case 'bottom': return [0, all.y + all.h - b.y - b.h]
+        }
+      }
+      const ids = new Set(movable.map((e) => e.id))
+      get().change((els) => els.map((e) => (ids.has(e.id) ? moveElement(e, ...offset(boundsOf(e, map))) : e)))
+    },
+
+    applyStyle: (patch) => {
+      const ids = new Set(get().selection)
+      set((s) => ({ style: { ...s.style, ...patch } }))
+      if (ids.size) get().change((els) => els.map((e) => (ids.has(e.id) ? styled(e, patch) : e)))
+    },
+
+    insertShape: (kind, at) => {
+      const { elements, style } = get()
+      const el = makeShape(kind, at ?? viewCenter(), style)
+      // Sin punto elegido, se corre hasta no caer justo encima de otra.
+      while (!at && elements.some((e) => e.type === 'shape' && Math.abs(e.x - el.x) < 8 && Math.abs(e.y - el.y) < 8)) {
+        el.x += 24
+        el.y += 24
+      }
+      get().change((els) => [...els, el], [el.id])
+      set({ tool: 'select' })
+    },
+
+    addConnected: (id, side) => {
+      const { elements, style } = get()
+      const from = elements.find((e): e is ShapeElement => e.id === id && e.type === 'shape')
+      if (!from) return
+      const space = 90
+      const horizontal = side === 'left' || side === 'right'
+      const sign = side === 'right' || side === 'bottom' ? 1 : -1
+      const el: ShapeElement = {
+        ...from, id: newId(), text: '', groupId: undefined,
+        x: from.x + (horizontal ? sign * (from.w + space) : 0),
+        y: from.y + (horizontal ? 0 : sign * (from.h + space)),
+      }
+      const taken = elements.filter((e) => e.type === 'shape')
+      while (taken.some((t) => intersects(t, el))) {
+        if (horizontal) el.y += from.h + 30
+        else el.x += from.w + 30
+      }
+      const link = {
+        ...makeLink(center(from), center(el), true, {
+          ...style, stroke: from.stroke, strokeWidth: from.strokeWidth, rough: from.rough,
+        }),
+        startId: from.id, endId: el.id,
+      }
+      get().change((els) => [...els, link, el], [el.id])
+      set({ editingId: el.id })
+    },
+
+    startTextAt: (p) => {
+      const { style, elements } = get()
+      const size = textSize('', style.fontSize)
+      const el = makeText('', { x: p.x, y: p.y - size.h / 2 }, size, style)
+      // Aún no es un paso del historial: si queda vacío, no pasó nada.
+      set({ elements: [...elements, el], selection: [el.id], editingId: el.id, tool: 'select' })
+    },
+    setText: (id, text) => {
+      const clean = text.trimEnd()
+      const el = get().elements.find((e) => e.id === id)
+      set({ editingId: null })
+      if (!el || el.type === 'draw') return
+      if (el.type === 'text') {
+        const others = get().elements.filter((e) => e.id !== id)
+        if (!el.text) {
+          set({ elements: others, selection: [] })
+          if (clean) get().change((els) => [...els, applyText(el, clean)], [id])
+          return
+        }
+        if (!clean) return get().remove([id])
+      }
+      if (clean !== el.text) get().change((els) => els.map((e) => (e.id === id ? applyText(e, clean) : e)))
+    },
+
+    load: (name, elements) => {
+      // Deshacer devuelve el dibujo que había antes de abrir este.
+      get().change(() => elements, [])
+      set({ name, editingId: null, tool: 'select' })
+      get().fit()
+    },
+
+    zoomTo: (next, at) => set((s) => {
+      const zoom = clampZoom(next)
+      const p = at ?? { x: s.viewport.w / 2, y: s.viewport.h / 2 }
+      const k = zoom / s.view.zoom
+      return { view: { zoom, x: p.x - (p.x - s.view.x) * k, y: p.y - (p.y - s.view.y) * k } }
+    }),
+    fit: () => set((s) => {
+      const box = boundsOfAll(s.elements, toMap(s.elements))
+      if (!box) return { view: { x: 0, y: 0, zoom: 1 } }
+      const small = s.viewport.w < 768
+      const padX = small ? 32 : 90
+      const padY = small ? 110 : 110
+      const zoom = clampZoom(Math.min(
+        1.25,
+        (s.viewport.w - padX * 2) / Math.max(box.w, 1),
+        (s.viewport.h - padY * 2) / Math.max(box.h, 1),
+      ))
+      const c = center(box)
+      return { view: { zoom, x: s.viewport.w / 2 - c.x * zoom, y: s.viewport.h / 2 - c.y * zoom } }
+    }),
+  }
+})

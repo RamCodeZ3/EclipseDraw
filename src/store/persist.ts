@@ -1,0 +1,64 @@
+import { cleanElements } from '../lib/file'
+import { DEFAULT_STYLE } from '../lib/create'
+import { clampZoom, useEditor, type EditorState } from './editor.store'
+
+const KEY = 'eclipsedraw'
+
+const pick = (s: EditorState) => ({
+  name: s.name, elements: s.elements, view: s.view,
+  theme: s.theme, style: s.style, libraryOpen: s.libraryOpen,
+})
+
+function restore() {
+  try {
+    const data = JSON.parse(localStorage.getItem(KEY) ?? 'null')
+    if (!data) return
+    const view = data.view
+    useEditor.setState({
+      name: typeof data.name === 'string' ? data.name : 'Sin título',
+      elements: cleanElements(data.elements),
+      ...(view && [view.x, view.y, view.zoom].every(Number.isFinite)
+        ? { view: { x: view.x, y: view.y, zoom: clampZoom(view.zoom) } } : {}),
+      theme: data.theme === 'dia' ? 'dia' : 'eclipse',
+      style: { ...DEFAULT_STYLE, ...data.style },
+      libraryOpen: data.libraryOpen === true,
+    })
+  } catch {
+    // Datos ilegibles: se empieza con el lienzo vacío.
+  }
+}
+
+/** Recupera el último dibujo y guarda cada cambio en el navegador. */
+export function startPersistence() {
+  restore()
+  document.documentElement.dataset.theme = useEditor.getState().theme
+
+  let timer: number | undefined
+  let warned = false
+  const save = () => {
+    if (timer === undefined) return
+    clearTimeout(timer)
+    timer = undefined
+    try {
+      localStorage.setItem(KEY, JSON.stringify(pick(useEditor.getState())))
+      warned = false
+    } catch {
+      if (!warned) {
+        useEditor.setState({ notice: 'El navegador no tiene espacio para guardar. Usa Menú > Guardar archivo.' })
+      }
+      warned = true
+    }
+  }
+
+  useEditor.subscribe((s, prev) => {
+    if (s.theme !== prev.theme) document.documentElement.dataset.theme = s.theme
+    if (s.elements === prev.elements && s.view === prev.view && s.name === prev.name &&
+      s.theme === prev.theme && s.style === prev.style && s.libraryOpen === prev.libraryOpen) return
+    clearTimeout(timer)
+    timer = window.setTimeout(save, 400)
+  })
+  window.addEventListener('pagehide', save)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') save()
+  })
+}
