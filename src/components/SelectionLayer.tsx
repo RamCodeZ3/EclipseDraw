@@ -1,0 +1,85 @@
+import type { Box, View } from '../types'
+import { boundsOf, boundsOfAll, linkPoints, toMap } from '../lib/geometry'
+import { useEditor } from '../store/editor.store'
+import type { Overlay } from '../hooks/useGestures'
+
+const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const
+const CURSOR: Record<string, string> = {
+  nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize',
+  n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize',
+}
+
+function toScreen(b: Box, view: View, pad = 0): Box {
+  return {
+    x: b.x * view.zoom + view.x - pad, y: b.y * view.zoom + view.y - pad,
+    w: b.w * view.zoom + pad * 2, h: b.h * view.zoom + pad * 2,
+  }
+}
+
+/** Marcos, tiradores y guías. Va en píxeles de pantalla: no crece con el zoom. */
+export default function SelectionLayer({ overlay }: { overlay: Overlay }) {
+  const elements = useEditor((s) => s.elements)
+  const selection = useEditor((s) => s.selection)
+  const view = useEditor((s) => s.view)
+  const editing = useEditor((s) => s.editingId !== null)
+  const busy = useEditor((s) => s.busy)
+
+  const map = toMap(elements)
+  const picked = elements.filter((e) => selection.includes(e.id))
+  const single = picked.length === 1 ? picked[0] : undefined
+  const bounds = single?.type === 'link' ? null : boundsOfAll(picked, map)
+  const frame = bounds && toScreen(bounds, view, 7)
+  const target = overlay.target ? map.get(overlay.target) : undefined
+  const onlyCorners = picked.some((e) => e.type === 'text') || (frame && (frame.w < 50 || frame.h < 50))
+
+  return (
+    <g className="fill-none stroke-text">
+      {picked.length > 1 && picked.map((e) => {
+        const b = toScreen(boundsOf(e, map), view, 3)
+        return <rect key={e.id} x={b.x} y={b.y} width={b.w} height={b.h} rx={3} opacity={0.35} />
+      })}
+      {frame && (
+        <rect x={frame.x} y={frame.y} width={frame.w} height={frame.h} rx={4} strokeWidth={1.5}
+          strokeDasharray={editing ? '4 4' : undefined} />
+      )}
+      {frame && !editing && !busy && HANDLES.filter((h) => !onlyCorners || h.length === 2).map((h) => {
+        const x = frame.x + (h.includes('w') ? 0 : h.includes('e') ? frame.w : frame.w / 2)
+        const y = frame.y + (h.includes('n') ? 0 : h.includes('s') ? frame.h : frame.h / 2)
+        return (
+          <g key={h} style={{ cursor: CURSOR[h] }}>
+            <rect x={x - 5} y={y - 5} width={10} height={10} rx={3} strokeWidth={1.5} className="fill-canvas" />
+            <rect data-handle={h} x={x - 12} y={y - 12} width={24} height={24} stroke="none" fill="transparent" />
+          </g>
+        )
+      })}
+      {single?.type === 'link' && !editing && (() => {
+        const points = linkPoints(single, map)
+        return ([['start', points[0]], ['end', points[points.length - 1]]] as const).map(([end, p]) => {
+          const x = p.x * view.zoom + view.x
+          const y = p.y * view.zoom + view.y
+          return (
+            <g key={end} style={{ cursor: 'grab' }}>
+              <circle cx={x} cy={y} r={6} strokeWidth={1.5} className="fill-canvas" />
+              <circle data-end={end} cx={x} cy={y} r={14} stroke="none" fill="transparent" />
+            </g>
+          )
+        })
+      })()}
+      {target && (() => {
+        const b = toScreen(boundsOf(target, map), view, 5)
+        return <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={8} strokeWidth={3} className="stroke-sun" />
+      })()}
+      {overlay.guides.map((g, i) => {
+        const p = (along: number) => along * view.zoom + (g.axis === 'x' ? view.y : view.x)
+        const at = g.at * view.zoom + (g.axis === 'x' ? view.x : view.y)
+        return g.axis === 'x'
+          ? <line key={i} x1={at} x2={at} y1={p(g.from)} y2={p(g.to)} className="stroke-sun" />
+          : <line key={i} y1={at} y2={at} x1={p(g.from)} x2={p(g.to)} className="stroke-sun" />
+      })}
+      {overlay.marquee && (() => {
+        const b = toScreen(overlay.marquee, view)
+        return <rect x={b.x} y={b.y} width={b.w} height={b.h} className="fill-text/8" />
+      })()}
+    </g>
+  )
+}

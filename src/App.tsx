@@ -1,16 +1,9 @@
-import Canvas from "./components/Canvas"
-import ToolsWebDraw from "./components/ToolsWebDraw"
+import Canvas from './components/Canvas'
 
-function App() {
-
+export default function App() {
   return (
-    <>
-      <main className="overflow-y-none">
-        <Canvas/>
-        <ToolsWebDraw/>
-      </main>
-    </>
+    <main className="relative h-full">
+      <Canvas />
+    </main>
   )
 }
-
-export default App

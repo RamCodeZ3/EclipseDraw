@@ -1,5 +1,71 @@
 @import "tailwindcss";
 
+:root {
+  --canvas: #ffffff;
+  --grid: rgb(0 0 0 / 0.045);
+  --panel: #ffffff;
+  --line: #ddddd8;
+  --hover: #f0f0ec;
+  --text: #111113;
+  --muted: #5f5f66;
+  color-scheme: light;
+}
+
+:root[data-theme="eclipse"] {
+  --canvas: #1e1e21;
+  --grid: rgb(255 255 255 / 0.03);
+  --panel: #29292d;
+  --line: #3d3d43;
+  --hover: #36363b;
+  --text: #ffffff;
+  --muted: #b1b1b8;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Gabarito Variable", system-ui, sans-serif;
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-hover: var(--hover);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-sun: #ffd21f;
+  --color-coal: #111113;
+}
+
+html, body, #root {
+  height: 100%;
+}
+
 body {
   overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--canvas);
+  color: var(--text);
+  font-family: var(--font-sans);
+}
+
+button, a, input {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
 }
