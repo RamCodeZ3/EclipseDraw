@@ -66,7 +66,7 @@ export const SHAPES: Record<ShapeKind, ShapeInfo> = {
   function: icon('Función', 'lambda serverless cloud functions edge'),
   container: icon('Contenedor', 'docker fargate cloud run imagen'),
   cluster: icon('Clúster', 'kubernetes k8s eks gke ecs aks pods'),
-  bucket: icon('Almacenamiento', 's3 bucket blob objetos archivos'),
+  bucket: icon('Bucket', 'almacenamiento s3 storage blob objetos archivos'),
   warehouse: icon('Data warehouse', 'bigquery redshift snowflake analitica'),
   stream: icon('Flujo de eventos', 'kinesis stream kafka'),
   pubsub: icon('Pub/Sub', 'eventos sns publicar suscribir tema'),
