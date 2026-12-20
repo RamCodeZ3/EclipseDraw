@@ -1,73 +1,43 @@
-# React + TypeScript + Vite
+<p align="center"><img src="public/logo.svg" width="96" alt="EclipseDraw" /></p>
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+# EclipseDraw
 
-Currently, two official plugins are available:
+Pizarra para dibujar diagramas y sistemas completos en un lienzo infinito. Funciona en el navegador, sin cuenta ni servidor.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Qué hace
 
-## React Compiler
+- **Formas básicas y de sistema:** cuadro, elipse, rombo, nota, servidor, base de datos, cola, nube, usuario y web.
+- **Conexiones que siguen a las formas:** dibuja una flecha de una a otra, o usa los botones + para crear la siguiente ya unida.
+- **Lápiz, texto, líneas y borrador.** Trazo limpio o a mano.
+- **Selección múltiple,** grupos, alineación, guías al mover, copiar y pegar, deshacer y rehacer.
+- **Tema oscuro y claro.** Los dibujos se adaptan al cambiar.
+- **Exporta a PNG o SVG,** con o sin fondo, todo o solo la selección.
+- **Guardado automático** en el navegador, y archivos `.eclipsedraw` para llevar o compartir.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Pulsa `?` en la app para ver los atajos.
 
-## Expanding the ESLint configuration
+## Desarrollo
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Necesitas Node 22.12 o superior y [pnpm](https://pnpm.io).
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+pnpm install
+pnpm dev      # servidor local
+pnpm test     # pruebas
+pnpm lint
+pnpm build    # versión final en dist/
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## Organización
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+| Carpeta | Contenido |
+|---|---|
+| `src/types.ts` | Modelo de los elementos del dibujo |
+| `src/lib` | Geometría, formas, texto, colores, archivos y exportación |
+| `src/store` | Estado (Zustand), historial y guardado automático |
+| `src/hooks` | Gestos del lienzo y atajos de teclado |
+| `src/components` | Interfaz; `Scene.tsx` dibuja tanto el lienzo como lo exportado |
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+Para añadir una forma: su nombre en `ShapeKind` (`src/types.ts`) y, en `src/lib/shapes.ts`, sus datos en `SHAPES`, sus trazos en `shapePaths` y su grupo (`BASIC` o `SYSTEM`).
+
+Hecho con React, TypeScript, Tailwind CSS, Zustand y Rough.js.
