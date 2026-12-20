@@ -14,6 +14,9 @@ const SHORTCUTS: [string, string][] = [
   ['Sumar a la selección', 'Mayús y clic'],
   ['Mover sin alinear', 'Ctrl mientras arrastras'],
   ['Mover poco a poco', 'Flechas (Mayús: más)'],
+  ['Bloquear / desbloquear', 'Ctrl Mayús L'],
+  ['Copiar como PNG', 'Mayús Alt C'],
+  ['Más acciones', 'Clic derecho'],
   ['Borrar', 'Supr'],
   ['Exportar', 'Ctrl Mayús E'],
 ]

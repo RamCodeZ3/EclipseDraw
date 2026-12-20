@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ShapeKind } from '../types'
 import { DEFAULT_STYLE, makeShape } from './create'
 import { hits, toMap, withContents } from './geometry'
-import { CATEGORIES, labelBox, shapePaths, SHAPES } from './shapes'
+import { CATEGORIES, isIcon, labelBox, shapePaths, SHAPES } from './shapes'
 
 const kinds = Object.keys(SHAPES) as ShapeKind[]
 
@@ -15,7 +15,7 @@ describe.each(kinds)('%s', (kind) => {
     const { w, h } = SHAPES[kind]
     for (const [a, b] of [[w, h], [20, 20], [900, 700]]) {
       const paths = shapePaths(kind, a, b)
-      expect(paths[0].filled).toBe(true)
+      expect(paths[0].filled).toBe(!isIcon(kind))
       for (const p of paths) expect(p.d).toMatch(/^M(?!.*(NaN|undefined|Infinity))/s)
     }
     expect(labelBox(kind, w, h).w).toBeGreaterThan(20)

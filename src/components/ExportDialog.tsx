@@ -3,13 +3,11 @@ import { Copy, Download } from 'lucide-react'
 import type { ThemeName } from '../types'
 import { download, fileName } from '../lib/actions'
 import { pngBlob, svgBlob } from '../lib/export'
-import { boundsOfAll, toMap } from '../lib/geometry'
 import { CANVAS_COLOR } from '../lib/palette'
 import { pickElements, useEditor } from '../store/editor.store'
-import Scene from './Scene'
+import Drawing from './Drawing'
 import { Dialog, Segmented } from './ui'
 
-const MARGIN = 32
 /** Cuadros grises: la señal habitual de "aquí es transparente". */
 const CHECKERS = 'repeating-conic-gradient(#8a8a91 0% 25%, #6c6c73 0% 50%) 0 0 / 20px 20px'
 
@@ -18,7 +16,7 @@ export default function ExportDialog({ onClose }: { onClose: () => void }) {
   const selection = useEditor((s) => s.selection)
   const set = useEditor((s) => s.set)
   const [format, setFormat] = useState<'png' | 'svg'>('png')
-  const [background, setBackground] = useState(true)
+  const background = useEditor((s) => s.exportBackground)
   const [theme, setTheme] = useState<ThemeName>(useEditor.getState().theme)
   const [scale, setScale] = useState(2)
   const [onlySelected, setOnlySelected] = useState(false)
@@ -29,12 +27,6 @@ export default function ExportDialog({ onClose }: { onClose: () => void }) {
     () => (onlySelected ? pickElements(all, selection) : all),
     [all, selection, onlySelected],
   )
-  const box = boundsOfAll(elements, toMap(elements)) ?? { x: 0, y: 0, w: 1, h: 1 }
-  const x = Math.floor(box.x - MARGIN)
-  const y = Math.floor(box.y - MARGIN)
-  const w = Math.ceil(box.w + MARGIN * 2)
-  const h = Math.ceil(box.h + MARGIN * 2)
-
   const run = async (task: (node: SVGSVGElement) => Promise<string>) => {
     if (!svg.current) return
     setWorking(true)
@@ -61,13 +53,10 @@ export default function ExportDialog({ onClose }: { onClose: () => void }) {
       <div className="grid gap-5 md:grid-cols-[1fr_260px]">
         <div className="flex h-64 items-center justify-center overflow-hidden rounded-xl border border-line p-3 md:h-auto md:min-h-80"
           style={{ background: background ? CANVAS_COLOR[theme] : CHECKERS }}>
-          <svg ref={svg} viewBox={`${x} ${y} ${w} ${h}`} className="size-full max-h-96" role="img" aria-label="Vista previa">
-            {background && <rect x={x} y={y} width={w} height={h} fill={CANVAS_COLOR[theme]} />}
-            <Scene elements={elements} theme={theme} />
-          </svg>
+          <Drawing ref={svg} elements={elements} theme={theme} background={background} className="size-full max-h-96" />
         </div>
         <div className="flex flex-col gap-4">
-          <Segmented label="Fondo" value={background} onChange={setBackground}
+          <Segmented label="Fondo" value={background} onChange={(exportBackground) => set({ exportBackground })}
             options={[{ value: true, label: 'Con fondo' }, { value: false, label: 'Sin fondo' }]} />
           <Segmented label="Colores" value={theme} onChange={setTheme}
             options={[{ value: 'eclipse', label: 'Oscuro' }, { value: 'dia', label: 'Claro' }]} />

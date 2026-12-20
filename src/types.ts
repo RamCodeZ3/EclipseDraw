@@ -40,6 +40,8 @@ type Base = {
   rough: boolean
   seed: number
   groupId?: string
+  /** Bloqueado: se puede elegir y copiar, pero no cambiar. */
+  locked?: boolean
 }
 
 export type ShapeElement = Base & Box & {

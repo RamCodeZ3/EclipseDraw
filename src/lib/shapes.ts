@@ -12,7 +12,7 @@ type ShapeInfo = {
   text?: string
 }
 
-const icon = (label: string, keywords: string): ShapeInfo => ({ label, keywords, w: 156, h: 112, text: label })
+const icon = (label: string, keywords: string): ShapeInfo => ({ label, keywords, w: 130, h: 100, text: label })
 
 export const SHAPES: Record<ShapeKind, ShapeInfo> = {
   rect: { label: 'Cuadro', w: 160, h: 80, keywords: 'rectangulo caja proceso' },
@@ -145,7 +145,8 @@ export const isIcon = (kind: ShapeKind): kind is IconKind => Object.hasOwn(ICONS
 export const CONTAINERS: ReadonlySet<ShapeKind> = new Set(['zone', 'browser', 'phone', 'tablet', 'desktop', 'modal', 'card'])
 
 /** Su texto va fuera del relleno, sobre el lienzo. */
-export const LABEL_OUTSIDE: ReadonlySet<ShapeKind> = new Set(['user', 'zone', 'checkbox', 'toggle'])
+const OUTSIDE: ReadonlySet<ShapeKind> = new Set(['user', 'zone', 'checkbox', 'toggle'])
+export const isLabelOutside = (kind: ShapeKind) => isIcon(kind) || OUTSIDE.has(kind)
 
 /** La primera línea es el título; las demás, filas. Una línea "--" separa. */
 export const isRecord = (kind: ShapeKind) => kind === 'entity' || kind === 'class'
@@ -154,7 +155,7 @@ const TOP_LEFT: ReadonlySet<ShapeKind> = new Set(['zone', 'entity', 'class', 'gr
 const MIDDLE_LEFT: ReadonlySet<ShapeKind> = new Set(['input', 'select', 'checkbox', 'toggle', 'navbar'])
 
 export function labelAlign(kind: ShapeKind): { left: boolean; top: boolean } {
-  return { left: TOP_LEFT.has(kind) || MIDDLE_LEFT.has(kind), top: TOP_LEFT.has(kind) }
+  return { left: TOP_LEFT.has(kind) || MIDDLE_LEFT.has(kind), top: TOP_LEFT.has(kind) || isIcon(kind) }
 }
 
 /** `tiny`: detalle tan pequeño que a mano sería un borrón. */
@@ -180,7 +181,7 @@ const capHeight = (h: number) => Math.min(14, h * 0.16)
 const headerHeight = (h: number) => Math.min(24, h * 0.25)
 const queueSlot = (w: number) => Math.min(16, w * 0.1)
 
-const iconSize = (w: number, h: number) => Math.min(h * 0.38, w * 0.4, 72)
+const iconSize = (w: number, h: number) => Math.min(h * 0.62, w * 0.46)
 const recordHeader = (fontSize: number) => fontSize * LINE_HEIGHT + 12
 
 /** Sol y montaña: la marca de "aquí va una imagen". */
@@ -200,10 +201,7 @@ export function shapePaths(kind: ShapeKind, w: number, h: number, fontSize = 18)
 
   if (isIcon(kind)) {
     const size = iconSize(w, h)
-    return [
-      body(roundRect(0, 0, w, h, 14)),
-      { ...small(ICONS[kind]), at: { x: (w - size) / 2, y: h * 0.13, k: size / 24 } },
-    ]
+    return [{ ...small(ICONS[kind]), at: { x: (w - size) / 2, y: 0, k: size / 24 } }]
   }
 
   switch (kind) {
@@ -405,7 +403,10 @@ export function shapePaths(kind: ShapeKind, w: number, h: number, fontSize = 18)
 /** Zona de la forma, relativa a ella, donde va el texto. */
 export function labelBox(kind: ShapeKind, w: number, h: number): Box {
   const pad = 10
-  if (isIcon(kind)) return { x: 6, y: h * 0.54, w: w - 12, h: h * 0.43 }
+  if (isIcon(kind)) {
+    const y = iconSize(w, h) + 6
+    return { x: -10, y, w: w + 20, h: h - y }
+  }
   switch (kind) {
     case 'triangle': return { x: w * 0.22, y: h * 0.42, w: w * 0.56, h: h * 0.52 }
     case 'hexagon': return { x: w * 0.13, y: 8, w: w * 0.74, h: h - 16 }

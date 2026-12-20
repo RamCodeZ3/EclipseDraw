@@ -211,6 +211,35 @@ export function hits(p: Point, el: Element, map: ElementMap, tolerance: number):
   }
 }
 
+function segmentTouches(a: Point, b: Point, box: Box): boolean {
+  let from = 0
+  let to = 1
+  for (const [start, delta, min, max] of [
+    [a.x, b.x - a.x, box.x, box.x + box.w],
+    [a.y, b.y - a.y, box.y, box.y + box.h],
+  ]) {
+    if (!delta) {
+      if (start < min || start > max) return false
+      continue
+    }
+    const [t1, t2] = [(min - start) / delta, (max - start) / delta]
+    from = Math.max(from, Math.min(t1, t2))
+    to = Math.min(to, Math.max(t1, t2))
+  }
+  return from <= to
+}
+
+/** Si el recuadro de selección toca el elemento, aunque sea solo una parte. */
+export function touches(el: Element, box: Box, map: ElementMap): boolean {
+  if (el.type === 'link' || el.type === 'draw') {
+    const points = el.type === 'link' ? linkPoints(el, map) : el.points
+    return points.some((p, i) => segmentTouches(points[Math.max(0, i - 1)], p, box))
+  }
+  if (!intersects(el, box)) return false
+  // Trabajar dentro de una zona no la selecciona: hay que tocar su borde.
+  return !(el.type === 'shape' && el.kind === 'zone' && contains(el, box))
+}
+
 export function topHit(p: Point, elements: Element[], map: ElementMap, tolerance: number) {
   for (let i = elements.length - 1; i >= 0; i--) {
     if (hits(p, elements[i], map, tolerance)) return elements[i]

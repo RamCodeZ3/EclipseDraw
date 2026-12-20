@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LinkElement, ShapeElement } from '../types'
-import { hits, linkPoints, moveElement, scaleElement, snapBox, toMap } from './geometry'
+import { hits, linkPoints, moveElement, scaleElement, snapBox, toMap, touches } from './geometry'
 
 const base = { stroke: 'ink', strokeWidth: 2, rough: false, seed: 1, fontSize: 18, text: '' }
 const shape = (id: string, x: number, y: number, kind: ShapeElement['kind'] = 'rect'): ShapeElement =>
@@ -34,6 +34,20 @@ describe('selección', () => {
     const d = shape('d', 0, 0, 'diamond')
     expect(hits({ x: 3, y: 3 }, d, toMap([d]), 0)).toBe(false)
     expect(hits({ x: 50, y: 30 }, d, toMap([d]), 0)).toBe(true)
+  })
+})
+
+describe('recuadro de selección', () => {
+  it('basta con tocar una parte', () => {
+    const a = shape('a', 0, 0)
+    const b = shape('b', 300, 200)
+    const l = link()
+    const map = toMap([a, b, l])
+    expect(touches(a, { x: 90, y: 50, w: 50, h: 50 }, map)).toBe(true)
+    expect(touches(b, { x: 90, y: 50, w: 50, h: 50 }, map)).toBe(false)
+    // La flecha cuenta por su trazo, no por la caja que la rodea.
+    expect(touches(l, { x: 190, y: 110, w: 30, h: 30 }, map)).toBe(true)
+    expect(touches(l, { x: 110, y: 190, w: 30, h: 20 }, map)).toBe(false)
   })
 })
 

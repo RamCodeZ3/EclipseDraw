@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Element, LinkElement, ShapeElement, TextElement } from '../types'
 import { linkPoints, midPoint, toMap } from '../lib/geometry'
 import { resolveColor, textOn } from '../lib/palette'
-import { LABEL_OUTSIDE, labelAlign, labelBox } from '../lib/shapes'
+import { isLabelOutside, labelAlign, labelBox } from '../lib/shapes'
 import { FONT, LINE_HEIGHT, textSize } from '../lib/text'
 import { useEditor } from '../store/editor.store'
 
@@ -34,7 +34,7 @@ function Editor({ el }: { el: Writable }) {
   }, [value])
 
   const place = position(el, elements, value)
-  const color = el.type === 'shape' && !LABEL_OUTSIDE.has(el.kind)
+  const color = el.type === 'shape' && !isLabelOutside(el.kind)
     ? textOn(el.fill, theme)
     : resolveColor(el.type === 'text' ? el.stroke : 'ink', theme)
 

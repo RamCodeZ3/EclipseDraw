@@ -1,3 +1,4 @@
+import { Lock } from 'lucide-react'
 import type { Box, View } from '../types'
 import { boundsOf, boundsOfAll, linkPoints, toMap } from '../lib/geometry'
 import { useEditor } from '../store/editor.store'
@@ -30,6 +31,7 @@ export default function SelectionLayer({ overlay }: { overlay: Overlay }) {
   const bounds = single?.type === 'link' ? null : boundsOfAll(picked, map)
   const frame = bounds && toScreen(bounds, view, 7)
   const target = overlay.target ? map.get(overlay.target) : undefined
+  const locked = picked.some((e) => e.locked)
   const onlyCorners = picked.some((e) => e.type === 'text') || (frame && (frame.w < 50 || frame.h < 50))
 
   return (
@@ -40,9 +42,18 @@ export default function SelectionLayer({ overlay }: { overlay: Overlay }) {
       })}
       {frame && (
         <rect x={frame.x} y={frame.y} width={frame.w} height={frame.h} rx={4} strokeWidth={1.5}
-          strokeDasharray={editing ? '4 4' : undefined} />
+          strokeDasharray={editing || locked ? '4 4' : undefined} />
       )}
-      {frame && !editing && !busy && HANDLES.filter((h) => !onlyCorners || h.length === 2).map((h) => {
+      {locked && !busy && (() => {
+        const b = toScreen(boundsOfAll(picked, map)!, view, 7)
+        return (
+          <g transform={`translate(${b.x + b.w} ${b.y})`} stroke="none">
+            <circle r={11} className="fill-text" />
+            <Lock x={-6} y={-6} width={12} height={12} strokeWidth={2.5} className="stroke-canvas" aria-hidden />
+          </g>
+        )
+      })()}
+      {frame && !editing && !busy && !locked && HANDLES.filter((h) => !onlyCorners || h.length === 2).map((h) => {
         const x = frame.x + (h.includes('w') ? 0 : h.includes('e') ? frame.w : frame.w / 2)
         const y = frame.y + (h.includes('n') ? 0 : h.includes('s') ? frame.h : frame.h / 2)
         return (
@@ -52,7 +63,7 @@ export default function SelectionLayer({ overlay }: { overlay: Overlay }) {
           </g>
         )
       })}
-      {single?.type === 'link' && !editing && (() => {
+      {single?.type === 'link' && !editing && !locked && (() => {
         const points = linkPoints(single, map)
         return ([['start', points[0]], ['end', points[points.length - 1]]] as const).map(([end, p]) => {
           const x = p.x * view.zoom + view.x

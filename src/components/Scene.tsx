@@ -3,7 +3,7 @@ import rough from 'roughjs'
 import type { Box, DrawElement, Element, LinkElement, ShapeElement, TextElement, ThemeName } from '../types'
 import { arrowHead, drawPath, linkPath, linkPoints, midPoint, toMap } from '../lib/geometry'
 import { detailOn, resolveColor, textOn } from '../lib/palette'
-import { isRecord, LABEL_OUTSIDE, labelAlign, labelBox, shapePaths } from '../lib/shapes'
+import { isIcon, isLabelOutside, isRecord, labelAlign, labelBox, shapePaths } from '../lib/shapes'
 import { FONT, LINE_HEIGHT, measure, wrapText } from '../lib/text'
 
 const generator = rough.generator()
@@ -90,12 +90,12 @@ const ShapeView = memo(function ShapeView({ el, theme, hideText }: ViewProps<Sha
   const paths = useMemo(() => shapePaths(el.kind, el.w, el.h, el.fontSize), [el.kind, el.w, el.h, el.fontSize])
   const stroke = resolveColor(el.stroke, theme)
   const fill = resolveColor(el.fill, theme)
-  const detail = detailOn(el.fill, el.stroke, theme)
+  const detail = isIcon(el.kind) ? stroke : detailOn(el.fill, el.stroke, theme)
   const box = labelBox(el.kind, el.w, el.h)
   const lines = el.text && !hideText ? wrapText(el.text, Math.max(box.w, 10), el.fontSize) : []
   const height = lines.length * el.fontSize * LINE_HEIGHT
   const { left, top } = labelAlign(el.kind)
-  const color = LABEL_OUTSIDE.has(el.kind) ? resolveColor('ink', theme) : textOn(el.fill, theme)
+  const color = isLabelOutside(el.kind) ? resolveColor('ink', theme) : textOn(el.fill, theme)
   return (
     <g transform={`translate(${el.x} ${el.y})`}>
       {paths.map((p, i) => {

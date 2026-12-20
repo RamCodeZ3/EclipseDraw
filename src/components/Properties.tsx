@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal,
-  AlignStartVertical, BringToFront, Copy, CornerDownRight, Group, MoveUpRight, Palette, Plus, SendToBack,
+  AlignStartVertical, BringToFront, Copy, CornerDownRight, Group, Lock, MoveUpRight, Palette, Plus, SendToBack,
   Trash2, Ungroup, X, type LucideIcon,
 } from 'lucide-react'
 import type { Color, Element, Tool } from '../types'
+import { isIcon } from '../lib/shapes'
 import { FILLS, resolveColor, STROKES } from '../lib/palette'
 import { useEditor, type AlignTo } from '../store/editor.store'
 import ColorPicker from './ColorPicker'
@@ -85,19 +86,34 @@ export default function Properties() {
   const elements = useEditor((s) => s.elements)
   const tool = useEditor((s) => s.tool)
   const style = useEditor((s) => s.style)
-  const { applyStyle, remove, duplicate, reorder, group, ungroup, align } = useEditor.getState()
+  const { setLocked, applyStyle, remove, duplicate, reorder, group, ungroup, align } = useEditor.getState()
   const [openOnPhone, setOpenOnPhone] = useState(false)
 
   const picked = elements.filter((e) => selection.includes(e.id))
   const toolType = TOOL_TYPE[tool]
   if (!picked.length && !toolType) return null
 
+  const locked = picked.length > 0 && picked.every((e) => e.locked)
+  const noFill = picked.length > 0 && picked.every((e) => e.type !== 'shape' || isIcon(e.kind))
   const types = new Set(picked.length ? picked.map((e) => e.type) : [toolType])
   const first = picked[0]
   const shape = picked.find((e) => e.type === 'shape')
   const link = picked.find((e) => e.type === 'link')
   const written = picked.find((e) => e.type !== 'draw')
-  const sketchable = types.has('shape') || types.has('link')
+  const sketchable = types.has('link') || (types.has('shape') && !noFill)
+
+  if (locked) {
+    return (
+      <aside aria-label="Propiedades"
+        className={`${panel} absolute top-[84px] right-4 flex w-60 flex-col gap-3 rounded-2xl p-4`}>
+        <p className="flex items-center gap-2"><Lock size={18} aria-hidden /> Bloqueado</p>
+        <button type="button" onClick={() => setLocked(false)}
+          className="h-10 rounded-[10px] bg-hover font-medium hover:bg-line">
+          Desbloquear
+        </button>
+      </aside>
+    )
+  }
 
   return (
     <div className="pointer-events-none absolute top-[84px] right-4 flex flex-col items-end gap-2">
@@ -110,13 +126,13 @@ export default function Properties() {
       <aside aria-label="Propiedades"
         className={`${panel} pointer-events-auto flex max-h-[calc(100dvh-180px)] w-60 flex-col gap-4 overflow-auto rounded-2xl p-4
           ${openOnPhone ? '' : 'max-md:hidden'}`}>
-        {types.has('shape') && (
+        {types.has('shape') && !noFill && (
           <Swatches label="Relleno" colors={FILLS} value={shape?.fill ?? style.fill}
             onChange={(fill) => applyStyle({ fill })} />
         )}
-        <Swatches label={types.size === 1 && types.has('text') ? 'Color' : 'Borde'} colors={STROKES}
+        <Swatches label={noFill && !types.has('draw') || types.size === 1 && types.has('text') ? 'Color' : 'Borde'} colors={STROKES}
           value={first?.stroke ?? style.stroke} onChange={(stroke) => applyStyle({ stroke })} />
-        {(sketchable || types.has('draw')) && (
+        {(types.has('shape') || types.has('link') || types.has('draw')) && (
           <Segmented label="Grosor" value={first?.strokeWidth ?? style.strokeWidth}
             options={[
               { value: 1, label: 'Fino', content: bar(1) },
@@ -165,6 +181,7 @@ export default function Properties() {
               {picked.some((e) => e.groupId)
                 ? <IconButton label="Desagrupar" className="!size-10" onClick={ungroup}><Ungroup size={18} /></IconButton>
                 : picked.length > 1 && <IconButton label="Agrupar" className="!size-10" onClick={group}><Group size={18} /></IconButton>}
+              <IconButton label="Bloquear" className="!size-10" onClick={() => setLocked(true)}><Lock size={18} /></IconButton>
               <IconButton label="Borrar" className="!size-10" onClick={() => remove()}><Trash2 size={18} /></IconButton>
             </div>
           </fieldset>

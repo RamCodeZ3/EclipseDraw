@@ -2,12 +2,14 @@ import { create } from 'zustand'
 import type { Box, Element, Point, ShapeElement, ShapeKind, Style, ThemeName, Tool, View } from '../types'
 import { boundsOf, boundsOfAll, center, intersects, linkPoints, moveElement, toMap, withContents } from '../lib/geometry'
 import { cloneElements, DEFAULT_STYLE, makeLink, makeShape, makeText, newId } from '../lib/create'
-import { heightForText } from '../lib/shapes'
+import { CONTAINERS, heightForText } from '../lib/shapes'
 import { textSize } from '../lib/text'
 
 export type Side = 'top' | 'right' | 'bottom' | 'left'
+export type Layer = 'front' | 'forward' | 'backward' | 'back'
 export type AlignTo = 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom'
 
+const LOCKED_NOTICE = 'Está bloqueado. Desbloquéalo con clic derecho o desde el panel.'
 const HISTORY_LIMIT = 100
 const MIN_ZOOM = 0.1
 const MAX_ZOOM = 5
@@ -30,6 +32,10 @@ type Data = {
   past: Element[][]
   future: Element[][]
   viewport: { w: number; h: number }
+  /** Dónde está abierto el menú de clic derecho. */
+  menu: Point | null
+  /** Última elección de "con fondo" al exportar; también vale para copiar. */
+  exportBackground: boolean
   /** Aviso breve al pie de la pantalla. */
   notice: string | null
 }
@@ -47,9 +53,12 @@ type Actions = {
   selectAll: () => void
   remove: (ids?: string[]) => void
   duplicate: () => void
-  paste: (elements: Element[]) => void
+  paste: (elements: Element[], at?: Point) => void
   nudge: (dx: number, dy: number) => void
-  reorder: (to: 'front' | 'back') => void
+  reorder: (to: Layer) => void
+  setLocked: (locked: boolean) => void
+  /** Empieza a escribir en un elemento, si se puede. */
+  startEditing: (id: string) => void
   group: () => void
   ungroup: () => void
   align: (to: AlignTo) => void
@@ -96,6 +105,28 @@ export function pickElements(elements: Element[], ids: string[]): Element[] {
   return withoutElements(elements, new Set(elements.filter((e) => !ids.includes(e.id)).map((e) => e.id)))
 }
 
+/** El hueco libre más cercano a la forma. Las zonas y pantallas no estorban: se puede poner algo dentro. */
+function freeSpot(el: ShapeElement, elements: Element[]): Point {
+  const taken = elements.flatMap((e) =>
+    e.type === 'text' || (e.type === 'shape' && !CONTAINERS.has(e.kind)) ? [e] : [])
+  const gap = 30
+  for (let ring = 0; ring < 12; ring++) {
+    const spots: Point[] = []
+    for (let i = -ring; i <= ring; i++) {
+      for (let j = -ring; j <= ring; j++) {
+        if (Math.max(Math.abs(i), Math.abs(j)) === ring) {
+          spots.push({ x: el.x + i * (el.w + gap), y: el.y + j * (el.h + gap) })
+        }
+      }
+    }
+    // Primero a la derecha, que es como se lee un diagrama.
+    spots.sort((a, b) => Math.abs(a.y - el.y) - Math.abs(b.y - el.y) || b.x - a.x)
+    const free = spots.find((p) => !taken.some((t) => intersects(t, { ...p, w: el.w, h: el.h })))
+    if (free) return free
+  }
+  return { x: el.x, y: el.y }
+}
+
 function applyText(el: Element, text: string): Element {
   if (el.type === 'text') return { ...el, text, ...textSize(text, el.fontSize) }
   if (el.type === 'shape') {
@@ -129,6 +160,14 @@ export const useEditor = create<EditorState>((set, get) => {
     return elements.filter((e) => ids.has(e.id))
   }
 
+  /** De esos ids, los que no están bloqueados. Avisa si lo están todos. */
+  const unlocked = (ids: Iterable<string>): Set<string> => {
+    const asked = new Set(ids)
+    const free = get().elements.filter((e) => asked.has(e.id) && !e.locked).map((e) => e.id)
+    if (asked.size && !free.length) set({ notice: LOCKED_NOTICE })
+    return new Set(free)
+  }
+
   return {
     name: 'Sin título',
     elements: [],
@@ -144,6 +183,8 @@ export const useEditor = create<EditorState>((set, get) => {
     past: [],
     future: [],
     viewport: { w: 1280, h: 720 },
+    menu: null,
+    exportBackground: true,
     notice: null,
 
     set: (patch) => set(patch),
@@ -171,32 +212,50 @@ export const useEditor = create<EditorState>((set, get) => {
     }),
 
     select: (ids) => set((s) => ({ selection: withGroups(ids, s.elements) })),
-    selectAll: () => set((s) => ({ tool: 'select', selection: s.elements.map((e) => e.id) })),
+    selectAll: () => set((s) => ({ tool: 'select', selection: s.elements.filter((e) => !e.locked).map((e) => e.id) })),
 
     remove: (ids = get().selection) => {
-      if (ids.length) get().change((els) => withoutElements(els, new Set(ids)), [])
+      const free = unlocked(ids)
+      if (free.size) get().change((els) => withoutElements(els, free), [])
     },
     duplicate: () => {
       const copies = cloneElements(pickElements(get().elements, get().selection), 24, 24)
       if (copies.length) get().change((els) => [...els, ...copies], copies.map((c) => c.id))
     },
-    paste: (elements) => {
+    paste: (elements, at) => {
       const box = boundsOfAll(elements, toMap(elements))
       if (!box) return
       const from = center(box)
-      const to = viewCenter()
+      const to = at ?? viewCenter()
       const copies = cloneElements(elements, to.x - from.x, to.y - from.y)
       get().change((els) => [...els, ...copies], copies.map((c) => c.id))
       set({ tool: 'select' })
     },
     nudge: (dx, dy) => {
-      const ids = withContents(new Set(get().selection), get().elements)
+      const ids = unlocked(withContents(new Set(get().selection), get().elements))
       if (ids.size) get().change((els) => els.map((e) => (ids.has(e.id) ? moveElement(e, dx, dy) : e)))
     },
-    reorder: (to) => {
+    setLocked: (locked) => {
       const ids = new Set(get().selection)
+      if (ids.size) get().change((els) => els.map((e) => (ids.has(e.id) ? { ...e, locked: locked || undefined } : e)))
+    },
+    startEditing: (id) => {
+      const el = get().elements.find((e) => e.id === id)
+      if (!el || el.type === 'draw') return
+      if (unlocked([id]).size) set({ editingId: id, selection: [id], tool: 'select' })
+    },
+    reorder: (to) => {
+      const ids = unlocked(get().selection)
       if (!ids.size) return
       get().change((els) => {
+        if (to === 'forward' || to === 'backward') {
+          // Cada uno salta al primer vecino que no se mueve con él.
+          const list = to === 'forward' ? [...els].reverse() : [...els]
+          for (let i = 1; i < list.length; i++) {
+            if (ids.has(list[i].id) && !ids.has(list[i - 1].id)) [list[i - 1], list[i]] = [list[i], list[i - 1]]
+          }
+          return to === 'forward' ? list.reverse() : list
+        }
         const picked = els.filter((e) => ids.has(e.id))
         const rest = els.filter((e) => !ids.has(e.id))
         return to === 'front' ? [...rest, ...picked] : [...picked, ...rest]
@@ -215,7 +274,7 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     align: (to) => {
       const map = toMap(get().elements)
-      const movable = selected().filter((e) => e.type !== 'link')
+      const movable = selected().filter((e) => e.type !== 'link' && !e.locked)
       const all = boundsOfAll(movable, map)
       if (!all || movable.length < 2) return
       const offset = (b: Box): [number, number] => {
@@ -233,7 +292,7 @@ export const useEditor = create<EditorState>((set, get) => {
     },
 
     applyStyle: (patch) => {
-      const ids = new Set(get().selection)
+      const ids = unlocked(get().selection)
       set((s) => ({ style: { ...s.style, ...patch } }))
       if (ids.size) get().change((els) => els.map((e) => (ids.has(e.id) ? styled(e, patch) : e)))
     },
@@ -243,11 +302,7 @@ export const useEditor = create<EditorState>((set, get) => {
     insertShape: (kind, at) => {
       const { elements, style } = get()
       const el = makeShape(kind, at ?? viewCenter(), style)
-      // Sin punto elegido, se corre hasta no caer justo encima de otra.
-      while (!at && elements.some((e) => e.type === 'shape' && Math.abs(e.x - el.x) < 8 && Math.abs(e.y - el.y) < 8)) {
-        el.x += 24
-        el.y += 24
-      }
+      if (!at) Object.assign(el, freeSpot(el, elements))
       // Las zonas van detrás: rodean, no tapan.
       get().change((els) => (kind === 'zone' ? [el, ...els] : [...els, el]), [el.id])
       set({ tool: 'select' })
@@ -261,7 +316,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const horizontal = side === 'left' || side === 'right'
       const sign = side === 'right' || side === 'bottom' ? 1 : -1
       const el: ShapeElement = {
-        ...from, id: newId(), text: '', groupId: undefined,
+        ...from, id: newId(), text: '', groupId: undefined, locked: undefined,
         x: from.x + (horizontal ? sign * (from.w + space) : 0),
         y: from.y + (horizontal ? 0 : sign * (from.h + space)),
       }

@@ -29,6 +29,7 @@ function cleanElement(raw: unknown): Element | null {
     rough: r.rough === true,
     seed: within(r.seed, 1, 2 ** 31, 1),
     ...(typeof r.groupId === 'string' ? { groupId: r.groupId } : {}),
+    ...(r.locked === true ? { locked: true } : {}),
   }
   const text = { text: str(r.text), fontSize: within(r.fontSize, 8, 400, 18) }
 

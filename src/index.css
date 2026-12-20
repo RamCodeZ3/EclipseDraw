@@ -8,6 +8,7 @@
   --hover: #f0f0ec;
   --text: #111113;
   --muted: #5f5f66;
+  --danger: #c0271a;
   color-scheme: light;
 }
 
@@ -19,6 +20,7 @@
   --hover: #36363b;
   --text: #ffffff;
   --muted: #b1b1b8;
+  --danger: #ff8a7a;
   color-scheme: dark;
 }
 
@@ -30,6 +32,7 @@
   --color-hover: var(--hover);
   --color-text: var(--text);
   --color-muted: var(--muted);
+  --color-danger: var(--danger);
   --color-sun: #ffd21f;
   --color-coal: #111113;
 }

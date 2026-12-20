@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import BottomControls from './components/BottomControls'
 import Canvas from './components/Canvas'
+import ContextMenu from './components/ContextMenu'
 import EmptyState from './components/EmptyState'
 import ExportDialog from './components/ExportDialog'
 import Header, { type DialogName } from './components/Header'
@@ -27,6 +28,7 @@ export default function App() {
         <Panels openDialog={setDialog} />
       </div>
       <Notice />
+      <ContextMenu />
       {dialog === 'export' && <ExportDialog onClose={close} />}
       {dialog === 'help' && <HelpDialog onClose={close} />}
     </main>

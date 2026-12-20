@@ -1,5 +1,5 @@
 import type { Element, LinkElement, Point, ShapeElement, ShapeKind, Style } from '../types'
-import { SHAPES } from './shapes'
+import { heightForText, SHAPES } from './shapes'
 
 export const newId = () => crypto.randomUUID().slice(0, 12)
 const newSeed = () => Math.floor(Math.random() * 2 ** 31) + 1
@@ -15,11 +15,12 @@ const base = (s: Style) => ({
 /** Forma de tamaño normal centrada en un punto. */
 export function makeShape(kind: ShapeKind, at: Point, style: Style): ShapeElement {
   const { w, h, text = '' } = SHAPES[kind]
-  return {
+  const el: ShapeElement = {
     ...base(style), type: 'shape', kind, w, h, x: at.x - w / 2, y: at.y - h / 2,
     // Una zona con relleno taparía lo que rodea.
     fill: kind === 'zone' ? 'none' : style.fill, text, fontSize: style.fontSize,
   }
+  return { ...el, h: heightForText(el) }
 }
 
 export function makeLink(start: Point, end: Point, arrow: boolean, style: Style): LinkElement {
@@ -41,6 +42,7 @@ export function cloneElements(elements: Element[], dx: number, dy: number): Elem
   const groups = new Map<string, string>()
   return elements.map((el) => {
     const copy = { ...structuredClone(el), id: ids.get(el.id)!, seed: newSeed() }
+    delete copy.locked
     if (copy.groupId) {
       if (!groups.has(copy.groupId)) groups.set(copy.groupId, newId())
       copy.groupId = groups.get(copy.groupId)

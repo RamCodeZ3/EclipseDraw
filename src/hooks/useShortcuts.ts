@@ -1,13 +1,9 @@
 import { useEffect } from 'react'
 import { pickFile, saveFile } from '../lib/actions'
-import { cleanElements } from '../lib/file'
-import { makeText } from '../lib/create'
-import { textSize } from '../lib/text'
-import { pickElements, useEditor } from '../store/editor.store'
+import { copyImage, copyText, pasteText } from '../lib/clipboard'
+import { useEditor } from '../store/editor.store'
 import { TOOLS } from '../lib/tools'
 import type { DialogName } from '../components/Header'
-
-const CLIP = 'eclipsedraw/clip'
 
 /** Cuando se escribe o hay un diálogo abierto, el teclado no es del lienzo. */
 function isElsewhere(target: EventTarget | null) {
@@ -34,6 +30,9 @@ export function useShortcuts(openDialog: (d: DialogName) => void) {
           case 'a': return run(s.selectAll)
           case 'd': return run(s.duplicate)
           case 'g': return run(e.shiftKey ? s.ungroup : s.group)
+          case 'l': if (e.shiftKey && s.selection.length) {
+            run(() => s.setLocked(!s.elements.every((x) => x.locked || !s.selection.includes(x.id))))
+          } return
           case 's': return run(() => s.elements.length && saveFile())
           case 'o': return run(pickFile)
           case 'e': if (e.shiftKey) run(() => s.elements.length && openDialog('export')); return
@@ -43,7 +42,10 @@ export function useShortcuts(openDialog: (d: DialogName) => void) {
         }
         return
       }
-      if (e.altKey) return
+      if (e.altKey) {
+        if (e.shiftKey && e.code === 'KeyC') run(() => void copyImage('png'))
+        return
+      }
       if (e.shiftKey && e.code === 'Digit1') return run(s.fit)
 
       const step = e.shiftKey ? 32 : 4
@@ -58,8 +60,7 @@ export function useShortcuts(openDialog: (d: DialogName) => void) {
         case 'enter': {
           // Enter sobre un botón enfocado lo pulsa.
           if (e.target instanceof HTMLElement && e.target.closest('button')) return
-          const el = s.selection.length === 1 && s.elements.find((x) => x.id === s.selection[0])
-          if (el && el.type !== 'draw') run(() => s.set({ editingId: el.id }))
+          if (s.selection.length === 1) run(() => s.startEditing(s.selection[0]))
           return
         }
       }
@@ -69,12 +70,11 @@ export function useShortcuts(openDialog: (d: DialogName) => void) {
 
     const onCopy = (e: ClipboardEvent) => {
       if (isElsewhere(e.target)) return
-      const { elements, selection, remove } = useEditor.getState()
-      const picked = pickElements(elements, selection)
-      if (!picked.length) return
+      const text = copyText()
+      if (!text) return
       e.preventDefault()
-      e.clipboardData?.setData('text/plain', JSON.stringify({ type: CLIP, elements: picked }))
-      if (e.type === 'cut') remove()
+      e.clipboardData?.setData('text/plain', text)
+      if (e.type === 'cut') useEditor.getState().remove()
     }
 
     const onPaste = (e: ClipboardEvent) => {
@@ -82,15 +82,7 @@ export function useShortcuts(openDialog: (d: DialogName) => void) {
       const text = e.clipboardData?.getData('text/plain')
       if (!text?.trim()) return
       e.preventDefault()
-      const { paste, style } = useEditor.getState()
-      try {
-        const data = JSON.parse(text)
-        if (data?.type === CLIP) return paste(cleanElements(data.elements))
-      } catch {
-        // No es un dibujo copiado: se pega como texto.
-      }
-      const clean = text.trimEnd().replace(/\r/g, '').slice(0, 5000)
-      paste([makeText(clean, { x: 0, y: 0 }, textSize(clean, style.fontSize), style)])
+      pasteText(text)
     }
 
     window.addEventListener('keydown', onKeyDown)

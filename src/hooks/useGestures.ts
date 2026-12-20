@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import type { Box, Element, LinkElement, Point } from '../types'
 import {
-  boundsOf, boundsOfAll, boxFrom, contains, distance, moveElement, scaleElement,
-  shapeAt, snapBox, toMap, topHit, withContents, type Guide,
+  boundsOfAll, boxFrom, distance, moveElement, scaleElement,
+  shapeAt, snapBox, toMap, topHit, touches, withContents, type Guide,
 } from '../lib/geometry'
 import { cloneElements, makeDraw, makeLink, makeShape } from '../lib/create'
 import { heightForText } from '../lib/shapes'
@@ -207,7 +207,7 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
     let last = start.world
     const eraseAt = (p: Point) => {
       const { elements, set } = editor()
-      const hit = topHit(p, elements, toMap(elements), tolerance)
+      const hit = topHit(p, elements.filter((e) => !e.locked), toMap(elements), tolerance)
       if (hit) set({ elements: withoutElements(elements, new Set([hit.id])) })
     }
     const g = editing(({ world }) => {
@@ -221,15 +221,25 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
     return g
   }
 
-  function marquee(start: Input): Gesture {
+  /** Recuadro de selección. Sobre algo bloqueado, un clic lo elige y arrastrar selecciona como en el lienzo. */
+  function marquee(start: Input, onLocked?: string): Gesture {
     const keep = start.shift ? editor().selection : []
-    editor().set({ selection: keep })
+    let dragged = false
+    if (onLocked) {
+      const { selection, select } = editor()
+      select(!start.shift ? [onLocked]
+        : selection.includes(onLocked) ? selection.filter((id) => id !== onLocked) : [...selection, onLocked])
+    } else {
+      editor().set({ selection: keep })
+    }
     return {
-      move: ({ world }) => {
+      move: ({ world, screen }) => {
+        if (!dragged && distance(screen, start.screen) < DRAG_START) return
+        dragged = true
         const box = boxFrom(start.world, world)
         const { elements, select } = editor()
         const map = toMap(elements)
-        const inside = elements.filter((e) => contains(box, boundsOf(e, map))).map((e) => e.id)
+        const inside = elements.filter((e) => !e.locked && touches(e, box, map)).map((e) => e.id)
         select([...new Set([...keep, ...inside])])
         setOverlay({ ...NOTHING, marquee: box })
       },
@@ -249,6 +259,7 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
     }
     let base = editor().elements
     let ids = withContents(new Set(editor().selection), base)
+    for (const e of base) if (e.locked) ids.delete(e.id)
     let moved = false
     let box: Box | null = null
     let others: Box[] = []
@@ -297,7 +308,7 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
 
   function resize(handle: string): Gesture {
     const { elements, selection, set } = editor()
-    const ids = new Set(selection)
+    const ids = new Set(elements.filter((e) => selection.includes(e.id) && !e.locked).map((e) => e.id))
     const picked = elements.filter((e) => ids.has(e.id))
     const from = boundsOfAll(picked, toMap(elements))
     if (!from) return {}
@@ -363,7 +374,7 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
           if (link?.type === 'link') return moveEnd(link, end)
         }
         const hit = topHit(input.world, elements, toMap(elements), tolerance)
-        return hit ? drag(input, hit, e.altKey) : marquee(input)
+        return hit && !hit.locked ? drag(input, hit, e.altKey) : marquee(input, hit?.id)
       }
     }
   }
@@ -416,6 +427,18 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
         gesture.current?.cancel?.()
         gesture.current = null
       },
+      onContextMenu: (e: React.MouseEvent) => {
+        e.preventDefault()
+        // En pantallas táctiles llega con el dedo aún apoyado.
+        gesture.current?.cancel?.()
+        gesture.current = null
+        const { elements, selection, select, set, view } = editor()
+        const p = toWorld({ x: e.clientX, y: e.clientY })
+        const hit = topHit(p, elements, toMap(elements), 7 / view.zoom)
+        set({ tool: 'select', menu: { x: e.clientX, y: e.clientY } })
+        if (!hit) select([])
+        else if (!selection.includes(hit.id)) select([hit.id])
+      },
       onDoubleClick: (e: ReactPointerEvent | React.MouseEvent) => {
         if (editor().tool === 'select') editText(toWorld({ x: e.clientX, y: e.clientY }))
       },
@@ -425,9 +448,9 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
 
 /** Escribe en lo que haya en ese punto, o crea un texto si no hay nada. */
 function editText(p: Point) {
-  const { elements, view, set, startTextAt } = editor()
+  const { elements, view, startEditing, startTextAt } = editor()
   const hit = topHit(p, elements.filter((e) => e.type !== 'draw'), toMap(elements), 7 / view.zoom)
-  if (hit) set({ editingId: hit.id, selection: [hit.id], tool: 'select' })
+  if (hit) startEditing(hit.id)
   else startTextAt(p)
 }
 
