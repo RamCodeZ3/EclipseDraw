@@ -19,7 +19,8 @@ export const SHAPES: Record<ShapeKind, ShapeInfo> = {
 export const BASIC: ShapeKind[] = ['rect', 'ellipse', 'diamond', 'note']
 export const SYSTEM: ShapeKind[] = ['server', 'database', 'queue', 'cloud', 'user', 'browser']
 
-export type ShapePath = { d: string; filled: boolean }
+/** `tiny`: detalle tan pequeño que a mano sería un borrón. */
+export type ShapePath = { d: string; filled: boolean; tiny?: boolean }
 
 function roundRect(x: number, y: number, w: number, h: number, r: number): string {
   const q = Math.min(r, w / 2, h / 2)
@@ -56,8 +57,8 @@ export function shapePaths(kind: ShapeKind, w: number, h: number): ShapePath[] {
       return [
         { d: roundRect(0, 0, w, h, 10), filled: true },
         { d: `M0 ${t}H${w}`, filled: false },
-        { d: ellipse(14, t / 2, dot, dot), filled: false },
-        { d: ellipse(25, t / 2, dot, dot), filled: false },
+        { d: ellipse(14, t / 2, dot, dot), filled: false, tiny: true },
+        { d: ellipse(25, t / 2, dot, dot), filled: false, tiny: true },
         { d: `M${w * 0.6} ${t / 2}H${w - 14}`, filled: false },
       ]
     }
@@ -67,7 +68,7 @@ export function shapePaths(kind: ShapeKind, w: number, h: number): ShapePath[] {
       return [
         { d: roundRect(0, 0, w, h, 10), filled: true },
         { d: `M0 ${t}H${w}`, filled: false },
-        ...[14, 25, 36].map((x) => ({ d: ellipse(x, t / 2, dot, dot), filled: false })),
+        ...[14, 25, 36].map((x) => ({ d: ellipse(x, t / 2, dot, dot), filled: false, tiny: true })),
       ]
     }
     case 'database': {

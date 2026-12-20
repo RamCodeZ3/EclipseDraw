@@ -6,7 +6,7 @@ import {
 } from '../lib/geometry'
 import { cloneElements, makeDraw, makeLink, makeShape } from '../lib/create'
 import { heightForText } from '../lib/shapes'
-import { clampZoom, useEditor, withoutElements } from '../store/editor.store'
+import { clampZoom, pickElements, useEditor, withoutElements } from '../store/editor.store'
 
 type Input = { world: Point; screen: Point; shift: boolean; free: boolean }
 type Gesture = {
@@ -257,7 +257,7 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
     const g = editing((i) => {
       if (!moved) {
         if (copy) {
-          const copies = cloneElements(base.filter((e) => ids.has(e.id)), 0, 0)
+          const copies = cloneElements(pickElements(base, [...ids]), 0, 0)
           base = [...base, ...copies]
           ids = new Set(copies.map((c) => c.id))
           set({ selection: [...ids] })

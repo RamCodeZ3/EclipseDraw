@@ -2,7 +2,7 @@ import { memo, useId, useMemo } from 'react'
 import rough from 'roughjs'
 import type { DrawElement, Element, LinkElement, ShapeElement, TextElement, ThemeName } from '../types'
 import { arrowHead, drawPath, linkPath, linkPoints, midPoint, toMap } from '../lib/geometry'
-import { resolveColor, textOn } from '../lib/palette'
+import { detailOn, resolveColor, textOn } from '../lib/palette'
 import { labelBox, shapePaths } from '../lib/shapes'
 import { FONT, LINE_HEIGHT, measure, wrapText } from '../lib/text'
 
@@ -64,13 +64,15 @@ const ShapeView = memo(function ShapeView({ el, theme, hideText }: ViewProps<Sha
   const paths = useMemo(() => shapePaths(el.kind, el.w, el.h), [el.kind, el.w, el.h])
   const stroke = resolveColor(el.stroke, theme)
   const fill = resolveColor(el.fill, theme)
+  const detail = detailOn(el.fill, el.stroke, theme)
   const box = labelBox(el.kind, el.w, el.h)
   const lines = el.text && !hideText ? wrapText(el.text, Math.max(box.w, 10), el.fontSize) : []
   const height = lines.length * el.fontSize * LINE_HEIGHT
   return (
     <g transform={`translate(${el.x} ${el.y})`}>
       {paths.map((p, i) => (
-        <Stroke key={i} d={p.d} stroke={stroke} strokeWidth={el.strokeWidth} rough={el.rough} seed={el.seed + i}
+        <Stroke key={i} d={p.d} stroke={p.filled ? stroke : detail} strokeWidth={el.strokeWidth}
+          rough={el.rough && !p.tiny} seed={el.seed + i}
           fill={p.filled ? fill : 'none'} />
       ))}
       {lines.length > 0 && (

@@ -40,13 +40,25 @@ export function resolveColor(color: Color, theme: ThemeName): string {
   return PALETTES[theme][color as keyof Palette] ?? color
 }
 
-/** Negro o blanco, el que mejor se lea sobre el relleno. */
-export function textOn(fill: Color, theme: ThemeName): string {
-  const hex = resolveColor(fill, theme)
-  if (!HEX.test(hex)) return PALETTES[theme].ink
+function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => {
     const c = parseInt(hex.slice(i, i + 2), 16) / 255
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
   })
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? '#111113' : '#ffffff'
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** Negro o blanco, el que mejor se lea sobre el relleno. */
+export function textOn(fill: Color, theme: ThemeName): string {
+  const hex = resolveColor(fill, theme)
+  if (!HEX.test(hex)) return PALETTES[theme].ink
+  return luminance(hex) > 0.18 ? '#111113' : '#ffffff'
+}
+
+/** Color de las líneas interiores: el del borde, salvo que se pierda en el relleno. */
+export function detailOn(fill: Color, stroke: Color, theme: ThemeName): string {
+  const [a, b] = [resolveColor(fill, theme), resolveColor(stroke, theme)]
+  if (!HEX.test(a) || !HEX.test(b)) return b
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05) < 1.8 ? textOn(fill, theme) : b
 }

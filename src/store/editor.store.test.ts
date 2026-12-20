@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from 'vitest'
 import type { LinkElement, ShapeElement } from '../types'
-import { useEditor } from './editor.store'
+import { pickElements, useEditor } from './editor.store'
 
 const s = () => useEditor.getState()
 beforeEach(() => useEditor.setState({ elements: [], selection: [], past: [], future: [], editingId: null }))
@@ -58,4 +58,15 @@ it('seleccionar un elemento selecciona su grupo', () => {
   s().group()
   s().select([s().elements[0].id])
   expect(s().selection).toHaveLength(2)
+})
+
+it('una flecha copiada sin sus formas queda donde se ve', () => {
+  s().insertShape('rect', { x: 0, y: 0 })
+  s().addConnected(s().elements[0].id, 'right')
+  s().selectAll()
+  s().nudge(0, 500)
+  const link = s().elements.find((e): e is LinkElement => e.type === 'link')!
+  const [copy] = pickElements(s().elements, [link.id]) as LinkElement[]
+  expect(copy.startId).toBeUndefined()
+  expect(copy.start.y).toBe(500)
 })

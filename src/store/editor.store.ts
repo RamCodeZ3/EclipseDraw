@@ -88,6 +88,11 @@ export function withoutElements(elements: Element[], ids: Set<string>): Element[
   })
 }
 
+/** Solo los elementos pedidos; las flechas que pierden su forma quedan donde se ven. */
+export function pickElements(elements: Element[], ids: string[]): Element[] {
+  return withoutElements(elements, new Set(elements.filter((e) => !ids.includes(e.id)).map((e) => e.id)))
+}
+
 function applyText(el: Element, text: string): Element {
   if (el.type === 'text') return { ...el, text, ...textSize(text, el.fontSize) }
   if (el.type === 'shape') {
@@ -168,7 +173,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (ids.length) get().change((els) => withoutElements(els, new Set(ids)), [])
     },
     duplicate: () => {
-      const copies = cloneElements(selected(), 24, 24)
+      const copies = cloneElements(pickElements(get().elements, get().selection), 24, 24)
       if (copies.length) get().change((els) => [...els, ...copies], copies.map((c) => c.id))
     },
     paste: (elements) => {
@@ -308,16 +313,18 @@ export const useEditor = create<EditorState>((set, get) => {
     fit: () => set((s) => {
       const box = boundsOfAll(s.elements, toMap(s.elements))
       if (!box) return { view: { x: 0, y: 0, zoom: 1 } }
-      const small = s.viewport.w < 768
-      const padX = small ? 32 : 90
-      const padY = small ? 110 : 110
+      // Margen para que ningún panel tape el dibujo.
+      const wide = s.viewport.w >= 1024
+      const left = !wide ? 32 : s.libraryOpen ? 300 : 100
+      const right = wide ? 270 : 32
+      const padY = 110
       const zoom = clampZoom(Math.min(
         1.25,
-        (s.viewport.w - padX * 2) / Math.max(box.w, 1),
+        (s.viewport.w - left - right) / Math.max(box.w, 1),
         (s.viewport.h - padY * 2) / Math.max(box.h, 1),
       ))
       const c = center(box)
-      return { view: { zoom, x: s.viewport.w / 2 - c.x * zoom, y: s.viewport.h / 2 - c.y * zoom } }
+      return { view: { zoom, x: (s.viewport.w + left - right) / 2 - c.x * zoom, y: s.viewport.h / 2 - c.y * zoom } }
     }),
   }
 })
