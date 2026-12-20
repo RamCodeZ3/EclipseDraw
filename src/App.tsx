@@ -9,6 +9,7 @@ import HelpDialog from './components/HelpDialog'
 import Library from './components/Library'
 import Notice from './components/Notice'
 import Properties from './components/Properties'
+import SchemaPanel from './components/SchemaPanel'
 import Toolbar from './components/Toolbar'
 import { useShortcuts } from './hooks/useShortcuts'
 import { useEditor } from './store/editor.store'
@@ -23,7 +24,7 @@ export default function App() {
     <main className="relative h-full overflow-hidden">
       <Canvas />
       {/* Mientras se dibuja, los paneles se apagan como en un eclipse. */}
-      <div className={`pointer-events-none absolute inset-0 transition-opacity duration-300
+      <div className={`pointer-events-none absolute inset-0 select-none transition-opacity duration-300
         ${busy ? 'opacity-20' : ''}`}>
         <Panels openDialog={setDialog} />
       </div>
@@ -36,13 +37,14 @@ export default function App() {
 }
 
 function Panels({ openDialog }: { openDialog: (d: DialogName) => void }) {
+  const designing = useEditor((s) => s.schemaEditor !== null && s.elements.some((e) => e.id === s.schemaEditor))
   return (
     <>
       <EmptyState />
       <BottomControls />
       <Toolbar />
       <Properties />
-      <Library />
+      {designing ? <SchemaPanel /> : <Library />}
       <Header openDialog={openDialog} />
     </>
   )

@@ -1,3 +1,4 @@
+import type { ColumnSpec } from './lib/dbml'
 import type { IconKind } from './lib/icons'
 
 export type Point = { x: number; y: number }
@@ -10,6 +11,7 @@ export type ShapeKind =
   | 'button' | 'input' | 'select' | 'checkbox' | 'toggle' | 'navbar' | 'sidebar' | 'card'
   | 'modal' | 'tabs' | 'grid' | 'list' | 'image' | 'chart'
   | 'phone' | 'tablet' | 'desktop' | 'tabbar'
+  | 'schema' | 'dbtable'
   | IconKind
 
 export type Tool =
@@ -46,6 +48,9 @@ type Base = {
   locked?: boolean
 }
 
+/** Columna de una tabla de base de datos. */
+export type Column = ColumnSpec & { id: string }
+
 export type ShapeElement = Base & Box & {
   type: 'shape'
   kind: ShapeKind
@@ -54,6 +59,13 @@ export type ShapeElement = Base & Box & {
   fontSize: number
   /** Icono sin su texto: el texto se guarda por si vuelve a mostrarse. */
   bare?: boolean
+  /** Tabla (`dbtable`): sus columnas y el recuadro al que pertenece. */
+  columns?: Column[]
+  schemaId?: string
+  /** Recuadro (`schema`): el código tal como se escribió, con sus comentarios. */
+  code?: string
+  /** Partes del código que se conservan pero no se dibujan. */
+  extras?: string
 }
 
 export type LinkElement = Base & {
@@ -64,6 +76,11 @@ export type LinkElement = Base & {
   startId?: string
   endId?: string
   arrow: boolean
+  /** Relación entre columnas: operador de DBML y columna de cada extremo. */
+  rel?: string
+  startField?: string
+  endField?: string
+  extras?: string
   route: 'straight' | 'elbow'
   text: string
   fontSize: number

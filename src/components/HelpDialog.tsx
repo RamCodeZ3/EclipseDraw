@@ -17,6 +17,8 @@ const SHORTCUTS: [string, string][] = [
   ['Mover poco a poco', 'Flechas (Mayús: más)'],
   ['Bloquear / desbloquear', 'Ctrl Mayús L'],
   ['Copiar como PNG', 'Mayús Alt C'],
+  ['Cambiar un nombre o tipo de una tabla', 'Doble clic'],
+  ['Pasar a la celda siguiente de la tabla', 'Tab'],
   ['Más acciones', 'Clic derecho'],
   ['Borrar', 'Supr'],
   ['Exportar', 'Ctrl Mayús E'],

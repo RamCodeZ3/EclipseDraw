@@ -8,7 +8,7 @@ import type { DialogName } from '../components/Header'
 /** Cuando se escribe o hay un diálogo abierto, el teclado no es del lienzo. */
 function isElsewhere(target: EventTarget | null) {
   return document.querySelector('dialog[open]') !== null ||
-    (target instanceof HTMLElement && target.closest('input, textarea') !== null)
+    (target instanceof HTMLElement && target.closest('input, textarea, select') !== null)
 }
 
 export function useShortcuts(openDialog: (d: DialogName) => void) {

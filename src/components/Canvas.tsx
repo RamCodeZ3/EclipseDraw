@@ -7,6 +7,7 @@ import { useEditor } from '../store/editor.store'
 import QuickConnect from './QuickConnect'
 import Scene from './Scene'
 import SelectionLayer from './SelectionLayer'
+import TableTools from './TableTools'
 import TextEditor from './TextEditor'
 
 export const SHAPE_MIME = 'application/x-eclipsedraw-shape'
@@ -19,7 +20,7 @@ export default function Canvas() {
   const view = useEditor((s) => s.view)
   const tool = useEditor((s) => s.tool)
   const editingId = useEditor((s) => s.editingId)
-  const { overlay, panning, handlers } = useGestures(ref)
+  const { overlay, panning, hover, handlers } = useGestures(ref)
 
   useEffect(() => {
     const node = ref.current
@@ -69,6 +70,7 @@ export default function Canvas() {
         <SelectionLayer overlay={overlay} />
       </svg>
       <QuickConnect />
+      <TableTools hover={hover} />
       <TextEditor />
     </div>
   )

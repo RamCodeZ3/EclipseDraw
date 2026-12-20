@@ -9,13 +9,19 @@ import { IconButton, panel } from './ui'
 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
+/** El recuadro vacío no diría nada: se enseña con sus dos tablas y su relación. */
+const SCHEMA_THUMB = [
+  ...shapePaths('schema', 600, 260),
+  { d: 'M70 60H230V200H70ZM70 110H230M370 60H530V200H370ZM370 110H530M230 155H370' },
+]
+
 /** Miniatura hecha con el mismo trazo que tendrá en el lienzo. */
 function Thumb({ kind }: { kind: ShapeKind }) {
   const icon = isIcon(kind) ? ICONS[kind] : null
   const { w, h } = SHAPES[kind]
   // El grosor se ajusta para que todas se vean igual de finas a tamaño miniatura.
   const stroke = icon ? 1.7 : Math.max(w / 44, h / 28) * 1.7
-  const paths = icon ? [{ d: icon }] : shapePaths(kind, w, h)
+  const paths = icon ? [{ d: icon }] : kind === 'schema' ? SCHEMA_THUMB : shapePaths(kind, w, h)
   return (
     <svg viewBox={icon ? '0 0 24 24' : `${-stroke} ${-stroke} ${w + stroke * 2} ${h + stroke * 2}`}
       className="h-7 w-11 shrink-0" aria-hidden>

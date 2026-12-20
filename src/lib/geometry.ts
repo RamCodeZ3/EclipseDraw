@@ -1,5 +1,6 @@
 import type { Box, Element, LinkElement, Point, ShapeElement } from '../types'
-import { CONTAINERS } from './shapes'
+import { CONTAINERS, isFrame } from './shapes'
+import { rowY } from './table'
 
 export type ElementMap = ReadonlyMap<string, Element>
 
@@ -61,10 +62,54 @@ function boundShape(id: string | undefined, map: ElementMap): ShapeElement | und
   return el?.type === 'shape' ? el : undefined
 }
 
+/** Tramo recto mínimo al salir de una tabla: ahí va la marca de la relación. */
+const STUB = 34
+
+/** Relación entre columnas: sale siempre por los lados, a la altura de cada fila. */
+function relationPoints(link: LinkElement, a: ShapeElement | undefined, b: ShapeElement | undefined): Point[] {
+  const boxA: Box = a ?? { ...link.start, w: 0, h: 0 }
+  const boxB: Box = b ?? { ...link.end, w: 0, h: 0 }
+  const y1 = a ? rowY(a, link.startField) : boxA.y
+  const y2 = b ? rowY(b, link.endField) : boxB.y
+  const [right1, right2] = [boxA.x + boxA.w, boxB.x + boxB.w]
+  const route = (x1: number, mid: number, x2: number): Point[] =>
+    Math.abs(y1 - y2) < 1 && (x2 - x1) * (mid - x1) > 0 && (x1 - x2) * (mid - x2) > 0
+      ? [{ x: x1, y: y1 }, { x: x2, y: y2 }]
+      : [{ x: x1, y: y1 }, { x: mid, y: y1 }, { x: mid, y: y2 }, { x: x2, y: y2 }]
+  if (boxB.x - right1 >= STUB * 2) return route(right1, (right1 + boxB.x) / 2, boxB.x)
+  if (boxA.x - right2 >= STUB * 2) return route(boxA.x, (boxA.x + right2) / 2, right2)
+  // Una encima de otra: la línea las rodea por el lado que quede más cerca.
+  const right = Math.abs(right1 - right2) <= Math.abs(boxA.x - boxB.x)
+  return right
+    ? route(right1, Math.max(right1, right2) + STUB, right2)
+    : route(boxA.x, Math.min(boxA.x, boxB.x) - STUB, boxB.x)
+}
+
+/** Marcas de una relación (uno, muchos, opcional) y la línea que las une, sin pisarlas. */
+export function relationPaths(points: Point[], rel: string): { line: Point[]; marks: string } {
+  const line = [...points]
+  let marks = ''
+  const end = (tip: number, next: number, many: boolean, optional: boolean) => {
+    const p = points[tip]
+    const d = Math.sign(points[next].x - p.x) || 1
+    const at = (n: number) => p.x + d * n
+    marks += many
+      ? `M${p.x} ${p.y - 7}L${at(12)} ${p.y}L${p.x} ${p.y + 7}M${p.x} ${p.y}H${at(12)}`
+      : `M${at(9)} ${p.y - 7}V${p.y + 7}M${p.x} ${p.y}H${at(12)}`
+    if (optional) marks += `M${at(12)} ${p.y}a4 4 0 1 1 ${d * 8} 0a4 4 0 1 1 ${-d * 8} 0`
+    line[tip] = { x: at(optional ? 20 : 12), y: p.y }
+  }
+  const core = rel.replace(/\?/g, '')
+  end(0, 1, core === '>' || core === '<>', rel.startsWith('?'))
+  end(points.length - 1, points.length - 2, core === '<' || core === '<>', rel.endsWith('?'))
+  return { line, marks }
+}
+
 /** Puntos por los que pasa una flecha o línea, ya unida a sus formas. */
 export function linkPoints(link: LinkElement, map: ElementMap): Point[] {
   const a = boundShape(link.startId, map)
   const b = boundShape(link.endId, map)
+  if (link.rel) return relationPoints(link, a, b)
   const from = a ? center(a) : link.start
   const to = b ? center(b) : link.end
 
@@ -187,7 +232,7 @@ function nearLine(p: Point, points: Point[], tolerance: number): boolean {
 
 export function insideShape(p: Point, el: ShapeElement, pad = 0): boolean {
   if (!inBox(p, el, pad)) return false
-  if (el.kind === 'zone') {
+  if (isFrame(el.kind)) {
     // Solo el borde y la franja del título: dentro se trabaja como en el lienzo.
     const edge = 8 + pad
     const inner = { x: el.x + edge, y: el.y + Math.max(edge, el.fontSize * 1.3 + 14), w: el.w - edge * 2, h: 0 }
@@ -237,7 +282,7 @@ export function touches(el: Element, box: Box, map: ElementMap): boolean {
   }
   if (!intersects(el, box)) return false
   // Trabajar dentro de una zona no la selecciona: hay que tocar su borde.
-  return !(el.type === 'shape' && el.kind === 'zone' && contains(el, box))
+  return !(el.type === 'shape' && isFrame(el.kind) && contains(el, box))
 }
 
 export function topHit(p: Point, elements: Element[], map: ElementMap, tolerance: number) {
@@ -255,9 +300,17 @@ export function shapeAt(p: Point, elements: Element[], pad: number): ShapeElemen
   return undefined
 }
 
+/** Añade las tablas de los recuadros elegidos y las relaciones entre tablas elegidas. */
+export function withMembers(ids: Iterable<string>, elements: Element[]): Set<string> {
+  const all = new Set(ids)
+  for (const e of elements) if (e.type === 'shape' && e.schemaId && all.has(e.schemaId)) all.add(e.id)
+  for (const e of elements) if (e.type === 'link' && e.rel && all.has(e.startId!) && all.has(e.endId!)) all.add(e.id)
+  return all
+}
+
 /** Añade lo que está dentro de las zonas y pantallas elegidas, y por encima de ellas. */
 export function withContents(ids: ReadonlySet<string>, elements: Element[]): Set<string> {
-  const all = new Set(ids)
+  const all = withMembers(ids, elements)
   const map = toMap(elements)
   elements.forEach((box, i) => {
     if (!all.has(box.id) || box.type !== 'shape' || !CONTAINERS.has(box.kind)) return
@@ -288,6 +341,8 @@ export function scaleElement(el: Element, from: Box, to: Box): Element {
     const k = fontSize / el.fontSize
     return { ...el, ...corner, w: el.w * k, h: el.h * k, fontSize }
   }
+  // Las tablas miden lo que ocupan sus columnas: solo cambian de sitio.
+  if (el.kind === 'dbtable') return { ...el, ...corner }
   return { ...el, ...corner, w: Math.max(20, el.w * sx), h: Math.max(20, el.h * sy) }
 }
 

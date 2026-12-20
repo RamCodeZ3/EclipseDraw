@@ -16,7 +16,7 @@ export default function QuickConnect() {
       ? s.elements.find((e) => e.id === s.selection[0]) : undefined)
   const view = useEditor((s) => s.view)
   const addConnected = useEditor((s) => s.addConnected)
-  if (el?.type !== 'shape' || el.locked || el.w * view.zoom < 36 || el.h * view.zoom < 24) return null
+  if (el?.type !== 'shape' || el.locked || el.kind === 'dbtable' || el.kind === 'schema' || el.w * view.zoom < 36 || el.h * view.zoom < 24) return null
 
   return SIDES.map(({ side, x, y, label }) => (
     <button

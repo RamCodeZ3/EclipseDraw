@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import {
-  ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, ChevronRight, ClipboardPaste, Copy, CopyPlus, FileCode,
-  FileImage, Layers, Lock, LockOpen, Scissors, Trash2, type LucideIcon,
+  ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, ChevronRight, ClipboardPaste, Code, Copy, CopyPlus, FileCode,
+  FileImage, Layers, Lock, LockOpen, Rows3, Scissors, Table2, Trash2, type LucideIcon,
 } from 'lucide-react'
 import { copyImage, copySelection, cutSelection, pasteFromMenu } from '../lib/clipboard'
+import { isTable, schemaOf } from '../lib/schema'
+import { newColumnIn, newTableIn } from '../lib/tableActions'
 import { useEditor } from '../store/editor.store'
 import { panel } from './ui'
 
@@ -19,8 +21,9 @@ function Menu({ x, y }: { x: number; y: number }) {
   const ref = useRef<HTMLDivElement>(null)
   const [layers, setLayers] = useState(false)
   const [place, setPlace] = useState({ left: x, top: y })
-  const { view, elements, selection, set, duplicate, remove, reorder, setLocked } = useEditor.getState()
+  const { view, elements, selection, set, duplicate, remove, reorder, setLocked, editSchema } = useEditor.getState()
   const picked = elements.filter((e) => selection.includes(e.id))
+  const schema = schemaOf(elements, selection)
   const some = picked.length > 0
   const locked = some && picked.every((e) => e.locked)
 
@@ -84,6 +87,16 @@ function Menu({ x, y }: { x: number; y: number }) {
       className={`${panel} fixed max-h-[calc(100dvh-16px)] w-72 overflow-auto rounded-2xl p-1.5 shadow-xl shadow-black/25 outline-none`}
       style={place}
     >
+      {schema && (
+        <>
+          <Item icon={Code} label="Editar con código" disabled={locked} onClick={run(() => editSchema(schema))} />
+          {isTable(picked[0]) && picked.length === 1 && (
+            <Item icon={Rows3} label="Añadir columna" disabled={locked} onClick={run(() => newColumnIn(picked[0].id))} />
+          )}
+          <Item icon={Table2} label="Añadir tabla" disabled={locked} onClick={run(() => newTableIn(schema))} />
+          <Line />
+        </>
+      )}
       {some && (
         <>
           <Item icon={Scissors} label="Cortar" keys="Ctrl X" disabled={locked} onClick={run(cutSelection)} />
