@@ -105,7 +105,7 @@ it('una tabla duplicada se queda en su recuadro con otro nombre; una suelta estr
 it('lo bloqueado no se edita', () => {
   s().setLocked(true)
   expect(tables().every((t) => t.locked)).toBe(true)
-  s().editSchema(frame().id, 'code')
+  s().editSchema(frame().id)
   expect(s().schemaEditor).toBeNull()
 })
 

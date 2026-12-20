@@ -161,6 +161,17 @@ export function addTable(elements: Element[], schemaId: string): { elements: Ele
   return { elements: [...elements, table], id: table.id }
 }
 
+export const patchTable = (elements: Element[], id: string, patch: (t: ShapeElement) => Partial<ShapeElement>) =>
+  elements.map((e) => (isTable(e) && e.id === id ? { ...e, ...patch(e) } : e))
+
+export function addColumn(elements: Element[], tableId: string): { elements: Element[]; id: string } | null {
+  const table = elements.find((e) => e.id === tableId)
+  if (!isTable(table) || table.locked) return null
+  const columns = table.columns ?? []
+  const column = newColumn(uniqueName('columna', columns.map((c) => c.name)), 'varchar')
+  return { elements: patchTable(elements, tableId, () => ({ columns: [...columns, column] })), id: column.id }
+}
+
 export type Field = { table: string; column: string }
 
 function makeRelation(from: Field, to: Field, rel: string, frame: ShapeElement | undefined): LinkElement {

@@ -4,11 +4,11 @@ import { boundsOf, boundsOfAll, center, intersects, linkPoints, moveElement, toM
 import { cloneElements, DEFAULT_STYLE, makeLink, makeShape, makeText, newId } from '../lib/create'
 import { CONTAINERS, heightForText, withIconText } from '../lib/shapes'
 import { isSchema, sampleSchema, schemaOf, tablesOf, tidySchemas } from '../lib/schema'
+import type { TableCell } from '../lib/table'
 import { textSize } from '../lib/text'
 
 export type Side = 'top' | 'right' | 'bottom' | 'left'
 export type Layer = 'front' | 'forward' | 'backward' | 'back'
-export type SchemaMode = 'code' | 'mouse'
 export type AlignTo = 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom'
 
 /** Espacio que ocupa a la izquierda el panel de base de datos. */
@@ -38,8 +38,10 @@ type Data = {
   viewport: { w: number; h: number }
   /** Dónde está abierto el menú de clic derecho. */
   menu: Point | null
-  /** Base de datos que se está editando en el panel. */
-  schemaEditor: { id: string; mode: SchemaMode } | null
+  /** Base de datos cuyo código está abierto en el panel. */
+  schemaEditor: string | null
+  /** Celda de una tabla en la que se está escribiendo. */
+  cell: TableCell | null
   /** Última elección de "con fondo" al exportar; también vale para copiar. */
   exportBackground: boolean
   /** Aviso breve al pie de la pantalla. */
@@ -65,10 +67,10 @@ type Actions = {
   setLocked: (locked: boolean) => void
   /** Empieza a escribir en un elemento, si se puede. */
   startEditing: (id: string) => void
-  /** Abre el panel de la base de datos a la que pertenece ese elemento. */
-  editSchema: (id: string, mode: SchemaMode) => void
-  /** Encuadra la base de datos que se edita si algún panel la tapa. */
-  showSchema: () => void
+  /** Abre el código de la base de datos a la que pertenece ese elemento. */
+  editSchema: (id: string) => void
+  /** Encuadra una base de datos si no se ve entera. */
+  showSchema: (id: string) => void
   group: () => void
   ungroup: () => void
   align: (to: AlignTo) => void
@@ -219,6 +221,7 @@ export const useEditor = create<EditorState>((set, get) => {
     viewport: { w: 1280, h: 720 },
     menu: null,
     schemaEditor: null,
+    cell: null,
     exportBackground: true,
     notice: null,
 
@@ -239,13 +242,13 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!last) return s
       return {
         elements: last, past: s.past.slice(0, -1), future: [s.elements, ...s.future],
-        selection: [], editingId: null,
+        selection: [], editingId: null, cell: null,
       }
     }),
     redo: () => set((s) => {
       const [next, ...future] = s.future
       if (!next) return s
-      return { elements: next, future, past: [...s.past, s.elements], selection: [], editingId: null }
+      return { elements: next, future, past: [...s.past, s.elements], selection: [], editingId: null, cell: null }
     }),
 
     select: (ids) => set((s) => ({ selection: withGroups(ids, s.elements) })),
@@ -274,34 +277,37 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     setLocked: (locked) => {
       const ids = withMembers(get().selection, get().elements)
-      if (locked) set({ schemaEditor: null })
+      if (locked) set({ schemaEditor: null, cell: null })
       if (ids.size) get().change((els) => els.map((e) => (ids.has(e.id) ? { ...e, locked: locked || undefined } : e)))
     },
     startEditing: (id) => {
       const el = get().elements.find((e) => e.id === id)
       if (!el || el.type === 'draw') return
-      if (el.type === 'shape' && el.kind === 'dbtable') return get().editSchema(id, 'mouse')
+      if (el.type === 'shape' && el.kind === 'dbtable') {
+        if (unlocked([id]).size) set({ cell: { table: id, part: 'name' }, selection: [id], tool: 'select' })
+        return
+      }
       if (!unlocked([id]).size) return
       // Para escribir en un icono sin texto, primero se le devuelve.
       if (el.type === 'shape' && el.bare) get().change((els) => els.map((e) => (e === el ? withIconText(el, true) : e)))
       set({ editingId: id, selection: [id], tool: 'select' })
     },
-    editSchema: (id, mode) => {
+    editSchema: (id) => {
       const { elements } = get()
       const owner = schemaOf(elements, [id])
       const frame = elements.find((e) => e.id === owner)
       if (!isSchema(frame)) return
       if ([frame, ...tablesOf(elements, frame.id)].some((e) => e.locked)) return set({ notice: LOCKED_NOTICE })
-      set({ schemaEditor: { id: frame.id, mode }, tool: 'select' })
-      get().showSchema()
+      set({ schemaEditor: frame.id, tool: 'select' })
+      get().showSchema(frame.id)
     },
-    showSchema: () => {
+    showSchema: (id) => {
       const { elements, schemaEditor, view, viewport } = get()
-      const frame = elements.find((e) => e.id === schemaEditor?.id)
+      const frame = elements.find((e) => e.id === id)
       if (!isSchema(frame)) return
       const left = frame.x * view.zoom + view.x
       const top = frame.y * view.zoom + view.y
-      const fits = left >= SCHEMA_PANEL && left + frame.w * view.zoom <= viewport.w - 260 && top >= 80 && top + frame.h * view.zoom <= viewport.h - 80
+      const fits = left >= (schemaEditor ? SCHEMA_PANEL : 90) && left + frame.w * view.zoom <= viewport.w - 260 && top >= 80 && top + frame.h * view.zoom <= viewport.h - 80
       if (!fits) set({ view: viewFor(frame) })
     },
     reorder: (to) => {
@@ -365,7 +371,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!at) Object.assign(el, freeSpot(el, elements))
       if (kind === 'schema') {
         get().change((els) => [...els, ...sampleSchema(el)], [el.id])
-        set({ tool: 'select', notice: 'Clic derecho en el recuadro para editarlo con código o con el ratón.' })
+        set({ tool: 'select', notice: 'Haz clic en un nombre o un tipo para cambiarlo. Con clic derecho lo editas con código.' })
         return
       }
       // Las zonas van detrás: rodean, no tapan.

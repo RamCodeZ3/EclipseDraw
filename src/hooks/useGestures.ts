@@ -5,7 +5,7 @@ import {
   shapeAt, snapBox, toMap, topHit, touches, withContents, type Guide,
 } from '../lib/geometry'
 import { growSchemas, isRelation, isSchema, isTable, relate, type Field } from '../lib/schema'
-import { columnAt, rowHeight, rowY } from '../lib/table'
+import { cellAt, columnAt, rowHeight, rowY } from '../lib/table'
 import { cloneElements, makeDraw, makeLink, makeShape } from '../lib/create'
 import { heightForText } from '../lib/shapes'
 import { clampZoom, pickElements, useEditor, withoutElements } from '../store/editor.store'
@@ -35,6 +35,7 @@ const replace = (el: Element) =>
 export function useGestures(ref: RefObject<HTMLElement | null>) {
   const [overlay, setOverlay] = useState<Overlay>(NOTHING)
   const [panning, setPanning] = useState(false)
+  const [hover, setHover] = useState<{ table?: string; schema?: string }>({})
   const gesture = useRef<Gesture | null>(null)
   const pointers = useRef(new Map<number, Point>())
   const space = useRef(false)
@@ -303,7 +304,11 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
       },
       end: (i) => {
         // Un clic sobre algo ya elegido entre varios lo deja solo.
-        if (!moved && already && !start.shift) select([hit.id])
+        if (!moved && already && !start.shift) {
+          // En una tabla ya elegida, el clic escribe en la celda.
+          if (isTable(hit) && selection.length === 1) editor().set({ cell: cellAt(start.world, hit) })
+          select([hit.id])
+        }
         g.end?.(i)
       },
     }
@@ -442,6 +447,7 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
   return {
     overlay,
     panning,
+    hover,
     handlers: {
       onPointerDown: (e: ReactPointerEvent) => {
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
@@ -466,6 +472,13 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
           return
         }
         const { tool, elements, view } = editor()
+        if (tool === 'select' && e.pointerType === 'mouse') {
+          const p = input.world
+          // Cuenta también la franja de abajo, donde sale el botón de añadir columna.
+          const table = elements.findLast((el) => isTable(el) && inBox(p, { ...el, h: el.h + 42 / view.zoom }))?.id
+          const schema = elements.findLast((el) => isSchema(el) && inBox(p, el))?.id
+          setHover((h) => (h.table === table && h.schema === schema ? h : { table, schema }))
+        }
         if (tool !== 'arrow' && tool !== 'line') return
         const target = shapeAt(input.world, elements, 8 / view.zoom)?.id ?? null
         setOverlay((o) => (o.target === target ? o : { ...NOTHING, target }))
@@ -507,7 +520,8 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
 function editText(p: Point) {
   const { elements, view, startEditing, startTextAt } = editor()
   const hit = topHit(p, elements.filter((e) => e.type !== 'draw'), toMap(elements), 7 / view.zoom)
-  if (hit) startEditing(hit.id)
+  if (isTable(hit) && !hit.locked) editor().set({ cell: cellAt(p, hit), selection: [hit.id] })
+  else if (hit) startEditing(hit.id)
   else startTextAt(p)
 }
 

@@ -37,7 +37,7 @@ export default function App() {
 }
 
 function Panels({ openDialog }: { openDialog: (d: DialogName) => void }) {
-  const designing = useEditor((s) => s.schemaEditor !== null && s.elements.some((e) => e.id === s.schemaEditor?.id))
+  const designing = useEditor((s) => s.schemaEditor !== null && s.elements.some((e) => e.id === s.schemaEditor))
   return (
     <>
       <EmptyState />

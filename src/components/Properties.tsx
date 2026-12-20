@@ -142,15 +142,8 @@ export default function Properties() {
         className={`${panel} pointer-events-auto flex max-h-[calc(100dvh-180px)] w-60 scroll flex-col gap-4 rounded-2xl py-4 pr-1.5 pl-4
           ${openOnPhone ? '' : 'max-md:hidden'}`}>
         {schema && (
-          <fieldset>
-            <legend className="mb-2 text-sm text-muted">Editar</legend>
-            <div className="flex gap-1.5">
-              {([['code', 'Código'], ['mouse', 'Ratón']] as const).map(([mode, label]) => (
-                <button key={mode} type="button" onClick={() => editSchema(picked.length === 1 ? picked[0].id : schema, mode)}
-                  className="h-10 flex-1 rounded-[10px] bg-hover text-sm font-medium hover:bg-line">{label}</button>
-              ))}
-            </div>
-          </fieldset>
+          <button type="button" onClick={() => editSchema(schema)}
+            className="h-10 shrink-0 rounded-[10px] bg-hover font-medium hover:bg-line">Editar con código</button>
         )}
         {types.has('shape') && !noFill && (
           <Swatches label="Relleno" colors={FILLS} value={shape?.fill ?? style.fill}

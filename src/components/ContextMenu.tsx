@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import {
   ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, ChevronRight, ClipboardPaste, Code, Copy, CopyPlus, FileCode,
-  FileImage, Layers, Lock, LockOpen, MousePointerClick, Scissors, Trash2, type LucideIcon,
+  FileImage, Layers, Lock, LockOpen, Rows3, Scissors, Table2, Trash2, type LucideIcon,
 } from 'lucide-react'
 import { copyImage, copySelection, cutSelection, pasteFromMenu } from '../lib/clipboard'
-import { schemaOf } from '../lib/schema'
+import { isTable, schemaOf } from '../lib/schema'
+import { newColumnIn, newTableIn } from '../lib/tableActions'
 import { useEditor } from '../store/editor.store'
 import { panel } from './ui'
 
@@ -22,9 +23,7 @@ function Menu({ x, y }: { x: number; y: number }) {
   const [place, setPlace] = useState({ left: x, top: y })
   const { view, elements, selection, set, duplicate, remove, reorder, setLocked, editSchema } = useEditor.getState()
   const picked = elements.filter((e) => selection.includes(e.id))
-  const target = schemaOf(elements, selection)
-  // Con una tabla elegida el panel se abre en ella.
-  const schema = target && (selection.length === 1 ? selection[0] : target)
+  const schema = schemaOf(elements, selection)
   const some = picked.length > 0
   const locked = some && picked.every((e) => e.locked)
 
@@ -90,8 +89,11 @@ function Menu({ x, y }: { x: number; y: number }) {
     >
       {schema && (
         <>
-          <Item icon={Code} label="Editar con código" disabled={locked} onClick={run(() => editSchema(schema, 'code'))} />
-          <Item icon={MousePointerClick} label="Editar con el ratón" disabled={locked} onClick={run(() => editSchema(schema, 'mouse'))} />
+          <Item icon={Code} label="Editar con código" disabled={locked} onClick={run(() => editSchema(schema))} />
+          {isTable(picked[0]) && picked.length === 1 && (
+            <Item icon={Rows3} label="Añadir columna" disabled={locked} onClick={run(() => newColumnIn(picked[0].id))} />
+          )}
+          <Item icon={Table2} label="Añadir tabla" disabled={locked} onClick={run(() => newTableIn(schema))} />
           <Line />
         </>
       )}

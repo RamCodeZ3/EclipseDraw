@@ -37,3 +37,23 @@ export function columnAt(p: Point, table: ShapeElement, pad = 0): Column | undef
   if (p.x < table.x - pad || p.x > table.x + table.w + pad) return undefined
   return table.columns?.[Math.floor((p.y - table.y - headHeight(table.fontSize) - 3) / rowHeight(table.fontSize))]
 }
+
+/** Dónde está el texto de una celda. Sin columna, el nombre de la tabla. */
+export function cellBox(table: ShapeElement, columnId: string | undefined, part: 'name' | 'type') {
+  const c = table.columns?.find((x) => x.id === columnId)
+  const mid = rowY(table, columnId)
+  if (!c) return { x: table.x + 4, w: table.w - 8, mid, fontSize: table.fontSize }
+  const right = table.x + table.w - TABLE_PAD - badges(c).reduce((sum, b) => sum + badgeWidth(b, table.fontSize) + 6, 0)
+  const split = right - measure(c.type, typeSize(table.fontSize)) - 12
+  return part === 'type'
+    ? { x: split, w: right + 8 - split, mid, fontSize: typeSize(table.fontSize) }
+    : { x: table.x + 4, w: split - table.x - 8, mid, fontSize: table.fontSize }
+}
+
+export type TableCell = { table: string; column?: string; part: 'name' | 'type' }
+
+export function cellAt(p: Point, table: ShapeElement): TableCell {
+  const c = columnAt(p, table)
+  if (!c) return { table: table.id, part: 'name' }
+  return { table: table.id, column: c.id, part: p.x >= cellBox(table, c.id, 'type').x ? 'type' : 'name' }
+}
