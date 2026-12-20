@@ -87,12 +87,13 @@ function Record({ lines, width, box, fontSize, color, line, strokeWidth }: {
 type ViewProps<T> = { el: T; theme: ThemeName; hideText: boolean }
 
 const ShapeView = memo(function ShapeView({ el, theme, hideText }: ViewProps<ShapeElement>) {
-  const paths = useMemo(() => shapePaths(el.kind, el.w, el.h, el.fontSize), [el.kind, el.w, el.h, el.fontSize])
+  const paths = useMemo(() => shapePaths(el.kind, el.w, el.h, el.fontSize, el.bare),
+    [el.kind, el.w, el.h, el.fontSize, el.bare])
   const stroke = resolveColor(el.stroke, theme)
   const fill = resolveColor(el.fill, theme)
   const detail = isIcon(el.kind) ? stroke : detailOn(el.fill, el.stroke, theme)
   const box = labelBox(el.kind, el.w, el.h)
-  const lines = el.text && !hideText ? wrapText(el.text, Math.max(box.w, 10), el.fontSize) : []
+  const lines = el.text && !hideText && !el.bare ? wrapText(el.text, Math.max(box.w, 10), el.fontSize) : []
   const height = lines.length * el.fontSize * LINE_HEIGHT
   const { left, top } = labelAlign(el.kind)
   const color = isLabelOutside(el.kind) ? resolveColor('ink', theme) : textOn(el.fill, theme)

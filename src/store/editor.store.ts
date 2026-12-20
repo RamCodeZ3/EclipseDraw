@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type { Box, Element, Point, ShapeElement, ShapeKind, Style, ThemeName, Tool, View } from '../types'
 import { boundsOf, boundsOfAll, center, intersects, linkPoints, moveElement, toMap, withContents } from '../lib/geometry'
 import { cloneElements, DEFAULT_STYLE, makeLink, makeShape, makeText, newId } from '../lib/create'
-import { CONTAINERS, heightForText } from '../lib/shapes'
+import { CONTAINERS, heightForText, withIconText } from '../lib/shapes'
 import { textSize } from '../lib/text'
 
 export type Side = 'top' | 'right' | 'bottom' | 'left'
@@ -146,7 +146,8 @@ function styled(el: Element, p: Partial<Style>): Element {
   const font = p.fontSize !== undefined ? { fontSize: p.fontSize } : {}
   if (el.type === 'link') return { ...el, ...common, ...font, ...(p.route ? { route: p.route } : {}) }
   if (el.type === 'text') return applyText({ ...el, ...common, ...font }, el.text)
-  return applyText({ ...el, ...common, ...font, ...(p.fill !== undefined ? { fill: p.fill } : {}) }, el.text)
+  const next = applyText({ ...el, ...common, ...font, ...(p.fill !== undefined ? { fill: p.fill } : {}) }, el.text)
+  return next.type === 'shape' && p.iconText !== undefined ? withIconText(next, p.iconText) : next
 }
 
 export const useEditor = create<EditorState>((set, get) => {
@@ -242,7 +243,10 @@ export const useEditor = create<EditorState>((set, get) => {
     startEditing: (id) => {
       const el = get().elements.find((e) => e.id === id)
       if (!el || el.type === 'draw') return
-      if (unlocked([id]).size) set({ editingId: id, selection: [id], tool: 'select' })
+      if (!unlocked([id]).size) return
+      // Para escribir en un icono sin texto, primero se le devuelve.
+      if (el.type === 'shape' && el.bare) get().change((els) => els.map((e) => (e === el ? withIconText(el, true) : e)))
+      set({ editingId: id, selection: [id], tool: 'select' })
     },
     reorder: (to) => {
       const ids = unlocked(get().selection)
@@ -332,7 +336,7 @@ export const useEditor = create<EditorState>((set, get) => {
         startId: from.id, endId: el.id,
       }
       get().change((els) => [...els, link, el], [el.id])
-      set({ editingId: el.id })
+      if (!el.bare) set({ editingId: el.id })
     },
 
     startTextAt: (p) => {

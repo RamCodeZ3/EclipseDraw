@@ -31,6 +31,8 @@ export type Style = {
   rough: boolean
   fontSize: number
   route: 'straight' | 'elbow'
+  /** Si los iconos llevan su nombre debajo. */
+  iconText: boolean
 }
 
 type Base = {
@@ -50,6 +52,8 @@ export type ShapeElement = Base & Box & {
   fill: Color
   text: string
   fontSize: number
+  /** Icono sin su texto: el texto se guarda por si vuelve a mostrarse. */
+  bare?: boolean
 }
 
 export type LinkElement = Base & {

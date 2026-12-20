@@ -1,11 +1,11 @@
 import type { Element, LinkElement, Point, ShapeElement, ShapeKind, Style } from '../types'
-import { heightForText, SHAPES } from './shapes'
+import { heightForText, SHAPES, withIconText } from './shapes'
 
 export const newId = () => crypto.randomUUID().slice(0, 12)
 const newSeed = () => Math.floor(Math.random() * 2 ** 31) + 1
 
 export const DEFAULT_STYLE: Style = {
-  stroke: 'ink', fill: 'paper', strokeWidth: 2, rough: false, fontSize: 18, route: 'elbow',
+  stroke: 'ink', fill: 'paper', strokeWidth: 2, rough: false, fontSize: 18, route: 'elbow', iconText: true,
 }
 
 const base = (s: Style) => ({
@@ -20,7 +20,8 @@ export function makeShape(kind: ShapeKind, at: Point, style: Style): ShapeElemen
     // Una zona con relleno taparía lo que rodea.
     fill: kind === 'zone' ? 'none' : style.fill, text, fontSize: style.fontSize,
   }
-  return { ...el, h: heightForText(el) }
+  const sized = withIconText({ ...el, h: heightForText(el) }, style.iconText)
+  return { ...sized, y: at.y - sized.h / 2 }
 }
 
 export function makeLink(start: Point, end: Point, arrow: boolean, style: Style): LinkElement {

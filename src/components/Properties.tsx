@@ -100,6 +100,7 @@ export default function Properties() {
   const shape = picked.find((e) => e.type === 'shape')
   const link = picked.find((e) => e.type === 'link')
   const written = picked.find((e) => e.type !== 'draw')
+  const icon = picked.find((e) => e.type === 'shape' && isIcon(e.kind))
   const sketchable = types.has('link') || (types.has('shape') && !noFill)
 
   if (locked) {
@@ -153,6 +154,11 @@ export default function Properties() {
               { value: 'straight', label: 'Recto', content: <MoveUpRight size={18} /> },
             ]}
             onChange={(route) => applyStyle({ route })} />
+        )}
+        {icon?.type === 'shape' && (
+          <Segmented label="Nombre del icono" value={!icon.bare}
+            options={[{ value: true, label: 'Con texto' }, { value: false, label: 'Sin texto' }]}
+            onChange={(iconText) => applyStyle({ iconText })} />
         )}
         {(written || !picked.length) && !types.has('draw') && (
           <Segmented label="Texto" value={written && 'fontSize' in written ? written.fontSize : style.fontSize}

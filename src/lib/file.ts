@@ -1,6 +1,6 @@
 import type { Element, LinkElement, Point, ShapeElement } from '../types'
 import { isColor } from './palette'
-import { SHAPES } from './shapes'
+import { isIcon, SHAPES } from './shapes'
 
 export const FILE_EXTENSION = '.eclipsedraw'
 
@@ -55,6 +55,7 @@ function cleanElement(raw: unknown): Element | null {
     return {
       ...base, ...text, ...box, type: 'shape',
       kind: r.kind as ShapeElement['kind'], fill: isColor(r.fill) ? r.fill : 'paper',
+      ...(r.bare === true && isIcon(r.kind as ShapeElement['kind']) ? { bare: true } : {}),
     }
   }
   return null

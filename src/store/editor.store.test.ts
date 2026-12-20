@@ -115,3 +115,22 @@ it('las piezas añadidas con clic no se tapan', () => {
     }
   }
 })
+
+it('un icono sin texto queda en el mismo sitio y lo recupera', () => {
+  s().applyStyle({ iconText: true })
+  s().insertShape('api', { x: 0, y: 0 })
+  const icon = () => s().elements[0] as ShapeElement
+  const before = icon()
+  s().applyStyle({ iconText: false })
+  expect(icon().bare).toBe(true)
+  expect(icon().w).toBe(icon().h)
+  expect(icon().x + icon().w / 2).toBeCloseTo(before.x + before.w / 2)
+  expect(icon().y).toBeCloseTo(before.y)
+  // Los siguientes salen igual, como pasa con el color.
+  s().insertShape('cdn')
+  expect((s().elements[1] as ShapeElement).bare).toBe(true)
+  s().select([before.id])
+  s().applyStyle({ iconText: true })
+  expect(icon()).toMatchObject({ text: 'API', x: before.x })
+  expect(icon().bare).toBeUndefined()
+})

@@ -181,7 +181,26 @@ const capHeight = (h: number) => Math.min(14, h * 0.16)
 const headerHeight = (h: number) => Math.min(24, h * 0.25)
 const queueSlot = (w: number) => Math.min(16, w * 0.1)
 
-const iconSize = (w: number, h: number) => Math.min(h * 0.62, w * 0.46)
+/** Parte del alto y del ancho que ocupa el dibujo de un icono con texto. */
+const ICON_H = 0.62
+const ICON_W = 0.46
+const iconSize = (w: number, h: number) => Math.min(h * ICON_H, w * ICON_W)
+/** Quita o devuelve el texto de un icono sin que el dibujo cambie de tamaño ni de sitio. */
+export function withIconText(el: ShapeElement, show: boolean): ShapeElement {
+  if (!isIcon(el.kind) || show === !el.bare) return el
+  if (!show) {
+    const size = iconSize(el.w, el.h)
+    return { ...el, bare: true, x: el.x + (el.w - size) / 2, w: size, h: size }
+  }
+  const size = Math.min(el.w, el.h)
+  const w = size / ICON_W
+  const next: ShapeElement = {
+    ...el, bare: undefined, text: el.text || SHAPES[el.kind].label,
+    x: el.x + (el.w - w) / 2, y: el.y + (el.h - size) / 2, w, h: size / ICON_H,
+  }
+  return { ...next, h: heightForText(next) }
+}
+
 const recordHeader = (fontSize: number) => fontSize * LINE_HEIGHT + 12
 
 /** Sol y montaña: la marca de "aquí va una imagen". */
@@ -194,14 +213,15 @@ function picture(w: number, h: number): string[] {
 }
 
 /** Trazos de la forma con origen en (0, 0). El modo a mano usa los mismos. */
-export function shapePaths(kind: ShapeKind, w: number, h: number, fontSize = 18): ShapePath[] {
+export function shapePaths(kind: ShapeKind, w: number, h: number, fontSize = 18, bare = false): ShapePath[] {
   const body = (d: string): ShapePath => ({ d, filled: true })
   const line = (d: string): ShapePath => ({ d, filled: false })
   const small = (d: string): ShapePath => ({ d, filled: false, tiny: true })
 
   if (isIcon(kind)) {
-    const size = iconSize(w, h)
-    return [{ ...small(ICONS[kind]), at: { x: (w - size) / 2, y: 0, k: size / 24 } }]
+    const size = bare ? Math.min(w, h) : iconSize(w, h)
+    const y = bare ? (h - size) / 2 : 0
+    return [{ ...small(ICONS[kind]), at: { x: (w - size) / 2, y, k: size / 24 } }]
   }
 
   switch (kind) {
@@ -452,7 +472,7 @@ export function labelBox(kind: ShapeKind, w: number, h: number): Box {
 
 /** Alto necesario para que el texto no se salga de la forma. */
 export function heightForText(el: ShapeElement): number {
-  if (!el.text) return el.h
+  if (!el.text || el.bare) return el.h
   let h = el.h
   for (let i = 0; i < 40; i++) {
     const box = labelBox(el.kind, el.w, h)
