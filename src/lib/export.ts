@@ -1,6 +1,6 @@
 import fontUrl from '@fontsource/shantell-sans/files/shantell-sans-latin-400-normal.woff2?url'
 
-/** Tope de los navegadores para un lienzo: 8192 px por lado. */
+/** Browser limit for a canvas: 8192 px per side. */
 const MAX_SIDE = 8192
 
 async function fontFace(): Promise<string> {
@@ -10,7 +10,7 @@ async function fontFace(): Promise<string> {
   return `@font-face{font-family:'Shantell Sans';src:url(data:font/woff2;base64,${btoa(binary)}) format('woff2')}`
 }
 
-/** El SVG como archivo suelto, con la letra incluida. */
+/** The SVG as a standalone file, font included. */
 export async function svgBlob(svg: SVGSVGElement): Promise<Blob> {
   const copy = svg.cloneNode(true) as SVGSVGElement
   const { width, height } = svg.viewBox.baseVal
@@ -39,13 +39,13 @@ export async function pngBlob(svg: SVGSVGElement, scale: number): Promise<Blob> 
     canvas.height = Math.max(1, Math.round(height * k))
     canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height)
     return await new Promise((resolve, reject) =>
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG vacío'))), 'image/png'))
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Empty PNG'))), 'image/png'))
   } finally {
     URL.revokeObjectURL(url)
   }
 }
 
-/** La imagen lista para el portapapeles. El SVG va como texto, que es como lo leen los editores. */
+/** The image ready for the clipboard. SVG goes as text, which is how editors read it. */
 export function clipboardImage(svg: SVGSVGElement, format: 'png' | 'svg', scale: number): ClipboardItem {
   if (format === 'png') return new ClipboardItem({ 'image/png': pngBlob(svg, scale) })
   const text = svgBlob(svg).then(async (b) => new Blob([await b.text()], { type: 'text/plain' }))

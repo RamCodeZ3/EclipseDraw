@@ -13,7 +13,7 @@ const EDGE = 8
 
 export default function ContextMenu() {
   const menu = useEditor((s) => s.menu)
-  // La clave reinicia el menú si se abre de nuevo en otro sitio.
+  // The key resets the menu when it reopens somewhere else.
   return menu && <Menu key={`${menu.x},${menu.y}`} x={menu.x} y={menu.y} />
 }
 
@@ -27,7 +27,7 @@ function Menu({ x, y }: { x: number; y: number }) {
   const some = picked.length > 0
   const locked = some && picked.every((e) => e.locked)
 
-  // Siempre entero dentro de la pantalla.
+  // Always fully on screen.
   useLayoutEffect(() => {
     const node = ref.current
     if (!node) return
@@ -80,7 +80,7 @@ function Menu({ x, y }: { x: number; y: number }) {
     <div
       ref={ref}
       role="menu"
-      aria-label="Acciones"
+      aria-label="Actions"
       tabIndex={-1}
       onKeyDown={onKeyDown}
       onContextMenu={(e) => e.preventDefault()}
@@ -89,46 +89,46 @@ function Menu({ x, y }: { x: number; y: number }) {
     >
       {schema && (
         <>
-          <Item icon={Code} label="Editar con código" disabled={locked} onClick={run(() => editSchema(schema))} />
+          <Item icon={Code} label="Edit as code" disabled={locked} onClick={run(() => editSchema(schema))} />
           {isTable(picked[0]) && picked.length === 1 && (
-            <Item icon={Rows3} label="Añadir columna" disabled={locked} onClick={run(() => newColumnIn(picked[0].id))} />
+            <Item icon={Rows3} label="Add column" disabled={locked} onClick={run(() => newColumnIn(picked[0].id))} />
           )}
-          <Item icon={Table2} label="Añadir tabla" disabled={locked} onClick={run(() => newTableIn(schema))} />
+          <Item icon={Table2} label="Add table" disabled={locked} onClick={run(() => newTableIn(schema))} />
           <Line />
         </>
       )}
       {some && (
         <>
-          <Item icon={Scissors} label="Cortar" keys="Ctrl X" disabled={locked} onClick={run(cutSelection)} />
-          <Item icon={Copy} label="Copiar" keys="Ctrl C" onClick={run(copySelection)} />
+          <Item icon={Scissors} label="Cut" keys="Ctrl X" disabled={locked} onClick={run(cutSelection)} />
+          <Item icon={Copy} label="Copy" keys="Ctrl C" onClick={run(copySelection)} />
         </>
       )}
-      <Item icon={ClipboardPaste} label="Pegar" keys="Ctrl V" onClick={run(() => void pasteFromMenu(world))} />
+      <Item icon={ClipboardPaste} label="Paste" keys="Ctrl V" onClick={run(() => void pasteFromMenu(world))} />
       <Line />
-      <Item icon={FileImage} label={some ? 'Copiar como PNG' : 'Copiar todo como PNG'} keys="Mayús Alt C"
+      <Item icon={FileImage} label={some ? 'Copy as PNG' : 'Copy all as PNG'} keys="Shift Alt C"
         disabled={!elements.length} onClick={run(() => void copyImage('png'))} />
-      <Item icon={FileCode} label={some ? 'Copiar como SVG' : 'Copiar todo como SVG'}
+      <Item icon={FileCode} label={some ? 'Copy as SVG' : 'Copy all as SVG'}
         disabled={!elements.length} onClick={run(() => void copyImage('svg'))} />
       {some && (
         <>
           <Line />
-          <Item icon={Layers} label="Capas" disabled={locked} expanded={layers} onClick={() => setLayers(!layers)}>
+          <Item icon={Layers} label="Layers" disabled={locked} expanded={layers} onClick={() => setLayers(!layers)}>
             <ChevronRight size={16} aria-hidden className={`transition-transform ${layers ? 'rotate-90' : ''}`} />
           </Item>
           {layers && (
-            <div role="group" aria-label="Capas" className="ml-4">
-              <Item icon={ArrowUpToLine} label="Traer al frente" onClick={run(() => reorder('front'))} />
-              <Item icon={ArrowUp} label="Subir una capa" onClick={run(() => reorder('forward'))} />
-              <Item icon={ArrowDown} label="Bajar una capa" onClick={run(() => reorder('backward'))} />
-              <Item icon={ArrowDownToLine} label="Enviar al fondo" onClick={run(() => reorder('back'))} />
+            <div role="group" aria-label="Layers" className="ml-4">
+              <Item icon={ArrowUpToLine} label="Bring to front" onClick={run(() => reorder('front'))} />
+              <Item icon={ArrowUp} label="Bring forward" onClick={run(() => reorder('forward'))} />
+              <Item icon={ArrowDown} label="Send backward" onClick={run(() => reorder('backward'))} />
+              <Item icon={ArrowDownToLine} label="Send to back" onClick={run(() => reorder('back'))} />
             </div>
           )}
           <Line />
-          <Item icon={CopyPlus} label="Duplicar" keys="Ctrl D" onClick={run(duplicate)} />
-          <Item icon={locked ? LockOpen : Lock} label={locked ? 'Desbloquear' : 'Bloquear'} keys="Ctrl Mayús L"
+          <Item icon={CopyPlus} label="Duplicate" keys="Ctrl D" onClick={run(duplicate)} />
+          <Item icon={locked ? LockOpen : Lock} label={locked ? 'Unlock' : 'Lock'} keys="Ctrl Shift L"
             onClick={run(() => setLocked(!locked))} />
           <Line />
-          <Item icon={Trash2} label="Borrar" keys="Supr" danger disabled={locked} onClick={run(() => remove())} />
+          <Item icon={Trash2} label="Delete" keys="Del" danger disabled={locked} onClick={run(() => remove())} />
         </>
       )}
     </div>

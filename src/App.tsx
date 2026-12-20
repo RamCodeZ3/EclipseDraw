@@ -23,7 +23,7 @@ export default function App() {
   return (
     <main className="relative h-full overflow-hidden">
       <Canvas />
-      {/* Mientras se dibuja, los paneles se apagan como en un eclipse. */}
+      {/* Panels dim while drawing, like an eclipse. */}
       <div className={`pointer-events-none absolute inset-0 select-none transition-opacity duration-300
         ${busy ? 'opacity-20' : ''}`}>
         <Panels openDialog={setDialog} />

@@ -11,7 +11,7 @@ export default function Toolbar() {
 
   return (
     <nav
-      aria-label="Herramientas"
+      aria-label="Tools"
       className={`${panel} absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-1 rounded-[18px] p-1.5`}
     >
       {TOOLS.map(({ tool, label, icon: Icon, main }, i) => {
@@ -26,7 +26,7 @@ export default function Toolbar() {
           </IconButton>
         )
       })}
-      <IconButton label="Más herramientas" aria-expanded={more} className="md:hidden"
+      <IconButton label="More tools" aria-expanded={more} className="md:hidden"
         active={TOOLS.some((t) => t.tool === current && !t.main)} onClick={() => setMore(!more)}>
         <Ellipsis size={20} />
       </IconButton>

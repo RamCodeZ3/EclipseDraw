@@ -7,14 +7,14 @@ export default function EmptyState() {
   return (
     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-5 px-6 text-center">
       <div className="flex max-w-md flex-col gap-2">
-        <h1 className="text-3xl font-semibold text-balance">Dibuja tu primer diagrama</h1>
+        <h1 className="text-3xl font-semibold text-balance">Draw your first diagram</h1>
         <p className="text-[17px] text-balance text-muted">
-          Elige una herramienta abajo, abre las formas a la izquierda o haz doble clic para escribir.
+          Pick a tool below, open the shapes on the left, or double-click to write.
         </p>
       </div>
       <button type="button" onClick={openExample}
         className="pointer-events-auto h-11 rounded-[10px] border border-line bg-panel px-5 font-medium hover:bg-hover">
-        Abrir un ejemplo
+        Open an example
       </button>
     </div>
   )

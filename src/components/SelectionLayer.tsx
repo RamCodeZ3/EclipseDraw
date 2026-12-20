@@ -19,7 +19,7 @@ function toScreen(b: Box, view: View, pad = 0): Box {
   }
 }
 
-/** Marcos, tiradores y guías. Va en píxeles de pantalla: no crece con el zoom. */
+/** Frames, handles and guides, in screen pixels so they don't grow with zoom. */
 export default function SelectionLayer({ overlay }: { overlay: Overlay }) {
   const elements = useEditor((s) => s.elements)
   const selection = useEditor((s) => s.selection)
@@ -86,7 +86,7 @@ export default function SelectionLayer({ overlay }: { overlay: Overlay }) {
             <circle cx={x} cy={y} r={5} strokeWidth={1.5} className="fill-canvas" />
             <circle data-column={c.id} cx={x} cy={y} r={Math.max(8, rowHeight(single.fontSize) * view.zoom / 2)}
               stroke="none" fill="transparent">
-              <title>Arrastra hasta otra columna para relacionarlas</title>
+              <title>Drag onto another column to relate them</title>
             </circle>
           </g>
         )

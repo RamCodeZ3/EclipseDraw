@@ -73,7 +73,7 @@ export function Dialog({ title, onClose, children, wide }: {
         onClose()
       }}
       onPointerDown={(e) => {
-        // Por posición: la barra de scroll también es parte del diálogo.
+        // Checked by position: the scrollbar is part of the dialog too.
         const box = e.currentTarget.getBoundingClientRect()
         const inside = e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom
         if (!inside) onClose()
@@ -84,7 +84,7 @@ export function Dialog({ title, onClose, children, wide }: {
       <div className="flex flex-col gap-5 p-5">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-semibold">{title}</h2>
-          <IconButton label="Cerrar" onClick={onClose}><X size={20} /></IconButton>
+          <IconButton label="Close" onClick={onClose}><X size={20} /></IconButton>
         </div>
         {children}
       </div>

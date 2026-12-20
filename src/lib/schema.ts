@@ -5,9 +5,9 @@ import { boxOfPoints, center, inBox, intersects, unionBoxes } from './geometry'
 import { tableSize } from './table'
 
 /*
- * Una base de datos es un recuadro (`schema`), sus tablas (`dbtable`, unidas a
- * él por `schemaId`) y sus relaciones (flechas con `rel`, unidas a columnas).
- * Aquí están las reglas que mantienen todo eso en orden.
+ * A database is a frame (`schema`), its tables (`dbtable`, tied to it by
+ * `schemaId`) and their relations (links with `rel`, tied to columns).
+ * These are the rules that keep it all in order.
  */
 type Table = ShapeElement & { kind: 'dbtable' }
 type Schema = ShapeElement & { kind: 'schema' }
@@ -25,7 +25,7 @@ export function relationsOf(elements: Element[], schemaId: string): Relation[] {
   return elements.filter((e): e is Relation => isRelation(e) && !!e.startId && ids.has(e.startId))
 }
 
-/** El recuadro al que pertenecen todos los ids, si es uno solo. */
+/** The frame all the ids belong to, if there is exactly one. */
 export function schemaOf(elements: Element[], ids: string[]): string | undefined {
   const picked = elements.filter((e) => ids.includes(e.id))
   const owner = (e: Element): string | undefined => {
@@ -50,12 +50,12 @@ export function uniqueName(name: string, taken: string[]): string {
 
 export const cleanName = (name: string) => name.replace(/["\\\n\r]/g, '').trim().slice(0, 80)
 
-// --- Orden --------------------------------------------------------------------
+// --- Upkeep -------------------------------------------------------------------
 
 const PAD = 48
 const TITLE = 60
 
-/** Los recuadros crecen para rodear siempre a sus tablas. */
+/** Frames grow so they always surround their tables. */
 export function growSchemas(elements: Element[]): Element[] {
   let changed = false
   const next = elements.map((e) => {
@@ -71,7 +71,7 @@ export function growSchemas(elements: Element[]): Element[] {
   return changed ? next : elements
 }
 
-/** Tras cada cambio: toda tabla tiene recuadro, medida y nombre propio, y toda relación une dos columnas. */
+/** After every change: each table has a frame, a size and its own name, and each relation joins two columns. */
 export function tidySchemas(elements: Element[]): Element[] {
   if (!elements.some((e) => isTable(e) || isSchema(e) || isRelation(e))) return elements
   const frames = elements.filter(isSchema)
@@ -90,7 +90,7 @@ export function tidySchemas(elements: Element[]): Element[] {
       schemaId = (around ?? fresh)!.id
     }
     const used = names.get(schemaId!) ?? []
-    const text = uniqueName(cleanName(e.text) || 'tabla', used)
+    const text = uniqueName(cleanName(e.text) || 'table', used)
     names.set(schemaId!, [...used, text])
     const size = tableSize({ ...e, text })
     if (schemaId === e.schemaId && text === e.text && size.w === e.w && size.h === e.h) return e
@@ -108,15 +108,15 @@ export function tidySchemas(elements: Element[]): Element[] {
   return next.length === elements.length && next.every((e, i) => e === elements[i]) ? elements : next
 }
 
-// --- Crear y cambiar -------------------------------------------------------------
+// --- Creating and changing ----------------------------------------------------
 
 export const newColumn = (name: string, type: string, more: Partial<Column> = {}): Column => ({ id: newId(), name, type, ...more })
 
-/** Recuadro nuevo con dos tablas de muestra. */
+/** New frame with two sample tables. */
 export function sampleSchema(frame: ShapeElement): Element[] {
   const tables = [0, 1].map((i) => {
     const t = makeShape('dbtable', { x: 0, y: 0 }, { ...DEFAULT_STYLE, fill: 'sun', fontSize: 16 })
-    return { ...t, text: `tabla_${i + 1}`, schemaId: frame.id, columns: [newColumn('id', 'integer', { pk: true })] }
+    return { ...t, text: `table_${i + 1}`, schemaId: frame.id, columns: [newColumn('id', 'integer', { pk: true })] }
   })
   const sizes = tables.map(tableSize)
   const gap = (frame.w - sizes[0].w - sizes[1].w) / 3
@@ -125,7 +125,7 @@ export function sampleSchema(frame: ShapeElement): Element[] {
   }))]
 }
 
-/** Hueco libre para una tabla más: de izquierda a derecha y luego hacia abajo. */
+/** Free spot for one more table: left to right, then down. */
 function placeFor(size: { w: number; h: number }, frame: ShapeElement, tables: ShapeElement[]): Point {
   const x0 = tables.length ? boxOfPoints(tables).x : frame.x + PAD
   const y0 = tables.length ? boxOfPoints(tables).y : frame.y + TITLE
@@ -156,7 +156,7 @@ export function addTable(elements: Element[], schemaId: string): { elements: Ele
   const frame = elements.find((e) => e.id === schemaId)
   if (!isSchema(frame)) return { elements, id: '' }
   const tables = tablesOf(elements, schemaId)
-  const name = uniqueName(`tabla_${tables.length + 1}`, tables.map((t) => t.text))
+  const name = uniqueName(`table_${tables.length + 1}`, tables.map((t) => t.text))
   const table = addTableTo(frame, tables, name, [newColumn('id', 'integer', { pk: true })])
   return { elements: [...elements, table], id: table.id }
 }
@@ -168,7 +168,7 @@ export function addColumn(elements: Element[], tableId: string): { elements: Ele
   const table = elements.find((e) => e.id === tableId)
   if (!isTable(table) || table.locked) return null
   const columns = table.columns ?? []
-  const column = newColumn(uniqueName('columna', columns.map((c) => c.name)), 'varchar')
+  const column = newColumn(uniqueName('column', columns.map((c) => c.name)), 'varchar')
   return { elements: patchTable(elements, tableId, () => ({ columns: [...columns, column] })), id: column.id }
 }
 
@@ -186,13 +186,13 @@ function makeRelation(from: Field, to: Field, rel: string, frame: ShapeElement |
 const joins = (l: LinkElement, a: Field, b: Field) =>
   l.startId === a.table && l.startField === a.column && l.endId === b.table && l.endField === b.column
 
-/** El lado de la clave principal es "uno"; el otro, "muchos". */
+/** The primary key side is "one"; the other, "many". */
 export function guessRelation(from: Column | undefined, to: Column | undefined): string {
   if (from?.pk && to?.pk) return '-'
   return from?.pk ? '<' : '>'
 }
 
-/** Une dos columnas. Devuelve null si no se puede. */
+/** Joins two columns. Returns null if it isn't possible. */
 export function relate(elements: Element[], from: Field, to: Field, rel?: string): { elements: Element[]; id: string } | null {
   const [a, b] = [from, to].map((f) => elements.find((e) => e.id === f.table))
   if (!isTable(a) || !isTable(b) || a.schemaId !== b.schemaId) return null
@@ -207,7 +207,7 @@ export function relate(elements: Element[], from: Field, to: Field, rel?: string
   return { elements: [...elements.slice(0, at + 1), link, ...elements.slice(at + 1)], id: link.id }
 }
 
-// --- Código -----------------------------------------------------------------------
+// --- Code ---------------------------------------------------------------------
 
 export function toModel(elements: Element[], schemaId: string): Model {
   const frame = elements.find((e) => e.id === schemaId)
@@ -230,8 +230,8 @@ export function toModel(elements: Element[], schemaId: string): Model {
 }
 
 /**
- * Empareja lo escrito con lo que ya había: primero por nombre y, si sobra lo
- * mismo en ambos lados, por orden. Así cambiar un nombre no pierde el sitio.
+ * Matches what was written with what was already there: first by name and, if
+ * the same number is left on both sides, by order. Renaming keeps the place.
  */
 function pair<T extends { name: string }, O>(next: T[], old: O[], nameOf: (o: O) => string): (O | undefined)[] {
   const left = new Set(old)
@@ -245,7 +245,7 @@ function pair<T extends { name: string }, O>(next: T[], old: O[], nameOf: (o: O)
   return found.map((f) => f ?? rest.shift())
 }
 
-/** Lleva al lienzo un esquema escrito en código. */
+/** Brings a schema written as code to the canvas. */
 export function applyModel(elements: Element[], schemaId: string, model: Model, code: string): Element[] {
   const frame = elements.find((e) => e.id === schemaId)
   if (!isSchema(frame)) return elements
@@ -282,7 +282,7 @@ export function applyModel(elements: Element[], schemaId: string, model: Model, 
   const byId = new Map<string, Element>(tables.map((t) => [t.id, t]))
   const gone = new Set<Element>([...old, ...links])
   const kept = elements.flatMap((e): Element[] => {
-    // Las relaciones van justo tras el recuadro, en el orden del código y por debajo de las tablas.
+    // Relations go right after the frame, in code order and below the tables.
     if (e === frame) return [{ ...frame, code, extras: model.extras || undefined }, ...relations]
     return gone.has(e) ? (byId.has(e.id) ? [byId.get(e.id)!] : []) : [e]
   })

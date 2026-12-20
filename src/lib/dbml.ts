@@ -1,9 +1,9 @@
 import type { Color } from '../types'
 
 /**
- * Lector y escritor de DBML, el lenguaje de dbdiagram.io. Entiende tablas,
- * columnas y relaciones; lo demás (índices, enums, notas…) lo conserva tal
- * cual en `extras` para no perderlo al volver a escribir el código.
+ * Reader and writer for DBML, the dbdiagram.io language. It understands
+ * tables, columns and relations; everything else (indexes, enums, notes…) is
+ * kept verbatim in `extras` so it survives when the code is written again.
  */
 export type ColumnSpec = {
   name: string
@@ -11,12 +11,12 @@ export type ColumnSpec = {
   pk?: boolean
   notNull?: boolean
   unique?: boolean
-  /** Otros ajustes de la columna, separados por comas. */
+  /** Other column settings, separated by commas. */
   extras?: string
 }
-export type TableSpec = { name: string; color?: Color; columns: ColumnSpec[]; extras: string }
-/** `rel` es el operador: > muchos a uno, < uno a muchos, - uno a uno, <> muchos a muchos. Un ? marca el lado opcional. */
-export type RefSpec = { from: [string, string]; to: [string, string]; rel: string; name: string; extras: string }
+type TableSpec = { name: string; color?: Color; columns: ColumnSpec[]; extras: string }
+/** `rel` is the operator: > many to one, < one to many, - one to one, <> many to many. A ? marks the optional side. */
+type RefSpec = { from: [string, string]; to: [string, string]; rel: string; name: string; extras: string }
 export type Model = { tables: TableSpec[]; refs: RefSpec[]; extras: string }
 
 export type ParseResult = { model: Model; error?: undefined } | { model?: undefined; error: { line: number; message: string } }
@@ -55,14 +55,14 @@ class Reader {
   starts(text: string) { return this.code.startsWith(text, this.i) }
   match(re: RegExp) { return re.exec(this.code.slice(this.i, this.i + 200)) }
 
-  /** Salta espacios y comentarios; con `inline`, sin pasar de línea. */
+  /** Skips whitespace and comments; with `inline`, without leaving the line. */
   space(inline = false) {
     while (!this.done) {
       if (this.starts('//')) {
         while (!this.done && this.peek() !== '\n') this.i++
       } else if (this.starts('/*')) {
         const end = this.code.indexOf('*/', this.i + 2)
-        if (end < 0) this.fail('Falta cerrar el comentario con */')
+        if (end < 0) this.fail('Missing */ to close the comment')
         this.i = end + 2
       } else if (/\s/.test(this.peek()) && !(inline && this.peek() === '\n')) {
         this.i++
@@ -70,7 +70,7 @@ class Reader {
     }
   }
 
-  /** Salta un texto entre comillas. */
+  /** Skips a quoted string. */
   string() {
     const start = this.i
     const quote = this.starts("'''") ? "'''" : this.peek()
@@ -79,16 +79,16 @@ class Reader {
       if (quote.length === 1 && quote !== '`' && this.peek() === '\n') break
       this.i += this.peek() === '\\' ? 2 : 1
     }
-    if (!this.starts(quote)) this.fail('Falta cerrar las comillas', start)
+    if (!this.starts(quote)) this.fail('Missing closing quote', start)
     this.i += quote.length
     return this.code.slice(start, this.i)
   }
 
-  /** Contenido entre el paréntesis, corchete o llave actual y su pareja. */
+  /** Content between the current parenthesis, bracket or brace and its match. */
   block(): string {
     const start = this.i
     const open = this.peek()
-    const close = { '{': '}', '[': ']', '(': ')' }[open] ?? this.fail('Se esperaba un bloque')
+    const close = { '{': '}', '[': ']', '(': ')' }[open] ?? this.fail('Expected a block')
     this.i++
     while (!this.done) {
       if (/['"`]/.test(this.peek())) this.string()
@@ -99,14 +99,14 @@ class Reader {
       } else if (/[{[(]/.test(this.peek())) this.block()
       else this.i++
     }
-    return this.fail(`Falta cerrar con ${close}`, start)
+    return this.fail(`Missing closing ${close}`, start)
   }
 
   name(what: string): string {
     if (this.peek() === '"') return this.string().slice(1, -1)
     const start = this.i
     while (!this.done && WORD.test(this.peek())) this.i++
-    if (start === this.i) this.fail(`Falta ${what}`)
+    if (start === this.i) this.fail(`Missing ${what}`)
     return this.code.slice(start, this.i)
   }
 
@@ -143,13 +143,13 @@ class Reader {
 
   endOfLine() {
     this.space(true)
-    if (!this.done && this.peek() !== '\n' && this.peek() !== '}') this.fail('No entiendo lo que sigue en esta línea')
+    if (!this.done && this.peek() !== '\n' && this.peek() !== '}') this.fail('Unexpected text at the end of this line')
   }
 }
 
 function readColumn(r: Reader, table: string, refs: RawRef[]): ColumnSpec {
   const at = r.i
-  const name = r.name('el nombre de la columna')
+  const name = r.name('column name')
   r.space(true)
   let type = ''
   if (r.peek() === '"') type = r.string().slice(1, -1)
@@ -162,7 +162,7 @@ function readColumn(r: Reader, table: string, refs: RawRef[]): ColumnSpec {
       } else type += r.code[r.i++]
     }
   }
-  if (!type) r.fail(`Falta el tipo de «${name}», por ejemplo: ${name} varchar`, at)
+  if (!type) r.fail(`Missing type for "${name}", for example: ${name} varchar`, at)
   const column: ColumnSpec = { name, type }
   const extras: string[] = []
   r.space(true)
@@ -174,10 +174,10 @@ function readColumn(r: Reader, table: string, refs: RawRef[]): ColumnSpec {
     else if (/^ref\s*:/.test(key)) {
       const inner = new Reader(text.slice(text.indexOf(':') + 1))
       inner.space()
-      const rel = inner.match(OPERATOR)?.[0] ?? r.fail('Falta el tipo de relación: >, <, - o <>', start)
+      const rel = inner.match(OPERATOR)?.[0] ?? r.fail('Missing relation type: >, <, - or <>', start)
       inner.i += rel.length
       inner.space()
-      refs.push({ from: { path: [table, name], at: start }, to: { path: inner.path('la columna'), at: start }, rel, name: '', extras: '' })
+      refs.push({ from: { path: [table, name], at: start }, to: { path: inner.path('column'), at: start }, rel, name: '', extras: '' })
     } else extras.push(text)
   }
   if (extras.length) column.extras = extras.join(', ')
@@ -188,14 +188,14 @@ function readColumn(r: Reader, table: string, refs: RawRef[]): ColumnSpec {
 function readTable(r: Reader, refs: RawRef[], aliases: Map<string, string>): TableSpec {
   r.space(true)
   const at = r.i
-  const name = r.path('el nombre de la tabla').join('.')
+  const name = r.path('table name').join('.')
   const table: TableSpec = { name, columns: [], extras: '' }
   const extras: string[] = []
   r.space()
   const as = r.match(/^as\s+/i)
   if (as) {
     r.i += as[0].length
-    aliases.set(r.name('el alias').toLowerCase(), name)
+    aliases.set(r.name('alias').toLowerCase(), name)
     r.space()
   }
   for (const { text } of r.settings()) {
@@ -204,12 +204,12 @@ function readTable(r: Reader, refs: RawRef[], aliases: Map<string, string>): Tab
     else extras.push(text)
   }
   r.space()
-  if (r.peek() !== '{') r.fail(`Falta { para abrir la tabla «${name}»`, at)
+  if (r.peek() !== '{') r.fail(`Missing { to open table "${name}"`, at)
   const open = r.i
   r.i++
   for (;;) {
     r.space()
-    if (r.done) r.fail(`Falta } para cerrar la tabla «${name}»`, open)
+    if (r.done) r.fail(`Missing } to close table "${name}"`, open)
     if (r.peek() === '}') break
     const start = r.i
     const block = r.match(/^(indexes|checks|note|records)\s*\{/i)
@@ -220,16 +220,16 @@ function readTable(r: Reader, refs: RawRef[], aliases: Map<string, string>): Tab
       extras.push(r.code.slice(start, r.i))
     } else if (note) {
       r.i += note[0].length
-      if (!/['"]/.test(r.peek() ?? '')) r.fail('La nota va entre comillas')
+      if (!/['"]/.test(r.peek() ?? '')) r.fail('Notes must be quoted')
       r.string()
       extras.push(r.code.slice(start, r.i))
     } else if (r.peek() === '~') {
       r.i++
-      r.name('el nombre')
+      r.name('name')
       extras.push(r.code.slice(start, r.i))
     } else {
       const column = readColumn(r, name, refs)
-      if (table.columns.some((c) => same(c.name, column.name))) r.fail(`«${column.name}» está dos veces en «${name}»`, start)
+      if (table.columns.some((c) => same(c.name, column.name))) r.fail(`"${column.name}" appears twice in "${name}"`, start)
       table.columns.push(column)
     }
   }
@@ -238,26 +238,26 @@ function readTable(r: Reader, refs: RawRef[], aliases: Map<string, string>): Tab
   return table
 }
 
-/** Una relación, o su texto si une varias columnas a la vez (no se dibuja). */
+/** A relation, or its text if it joins several columns at once (those are not drawn). */
 function readRef(r: Reader, name: string): RawRef | string {
   const start = r.i
   const side = (): Endpoint | null => {
     const at = r.i
-    const path = [r.name('la tabla')]
+    const path = [r.name('table')]
     while (r.peek() === '.') {
       r.i++
       if (r.peek() === '(') {
         r.block()
         return null
       }
-      path.push(r.name('la columna'))
+      path.push(r.name('column'))
     }
-    if (path.length < 2) r.fail('Escribe la relación como tabla.columna', at)
+    if (path.length < 2) r.fail('Write the relation as table.column', at)
     return { path, at }
   }
   const from = side()
   r.space(true)
-  const rel = r.match(OPERATOR)?.[0] ?? r.fail('Falta el tipo de relación: >, <, - o <>')
+  const rel = r.match(OPERATOR)?.[0] ?? r.fail('Missing relation type: >, <, - or <>')
   r.i += rel.length
   r.space(true)
   const to = side()
@@ -268,7 +268,7 @@ function readRef(r: Reader, name: string): RawRef | string {
   return from && to ? { from, to, rel, name, extras } : `Ref${name && ` ${quote(name)}`}: ${raw}`
 }
 
-export function parse(code: string): ParseResult {
+export function parseDbml(code: string): ParseResult {
   const r = new Reader(code)
   const model: Model = { tables: [], refs: [], extras: '' }
   const raw: RawRef[] = []
@@ -281,18 +281,18 @@ export function parse(code: string): ParseResult {
   try {
     for (r.space(); !r.done; r.space()) {
       const start = r.i
-      const word = r.match(/^[A-Za-z]+/)?.[0] ?? r.fail('Se esperaba Table o Ref')
+      const word = r.match(/^[A-Za-z]+/)?.[0] ?? r.fail('Expected Table or Ref')
       r.i += word.length
       switch (word.toLowerCase()) {
         case 'table': {
           const table = readTable(r, raw, aliases)
-          if (model.tables.some((t) => same(t.name, table.name))) r.fail(`Hay dos tablas llamadas «${table.name}»`, start)
+          if (model.tables.some((t) => same(t.name, table.name))) r.fail(`There are two tables named "${table.name}"`, start)
           model.tables.push(table)
           break
         }
         case 'ref': {
           r.space(true)
-          const name = r.peek() === ':' || r.peek() === '{' ? '' : r.name('el nombre o :')
+          const name = r.peek() === ':' || r.peek() === '{' ? '' : r.name('name or :')
           r.space()
           if (r.peek() === ':') {
             r.i++
@@ -301,11 +301,11 @@ export function parse(code: string): ParseResult {
           } else if (r.peek() === '{') {
             r.i++
             for (r.space(); r.peek() !== '}'; r.space()) {
-              if (r.done) r.fail('Falta } para cerrar la relación', start)
+              if (r.done) r.fail('Missing } to close the relation', start)
               addRef(readRef(r, name))
             }
             r.i++
-          } else r.fail('Falta : después de Ref')
+          } else r.fail('Missing : after Ref')
           break
         }
         case 'enum': case 'project': case 'tablegroup': case 'tablepartial': case 'records': case 'note': case 'diagramview': {
@@ -315,12 +315,12 @@ export function parse(code: string): ParseResult {
             else r.i++
           }
           r.space()
-          if (r.peek() !== '{') r.fail(`Falta { después de ${word}`, start)
+          if (r.peek() !== '{') r.fail(`Missing { after ${word}`, start)
           r.block()
           extras.push(code.slice(start, r.i))
           break
         }
-        default: r.fail(`No entiendo «${word}». Empieza con Table o Ref`, start)
+        default: r.fail(`Unexpected "${word}". Start with Table or Ref`, start)
       }
     }
 
@@ -329,13 +329,13 @@ export function parse(code: string): ParseResult {
       const column = path[path.length - 1]
       const wanted = path.slice(0, -1).join('.')
       const target = aliases.get(wanted.toLowerCase()) ?? wanted
-      const table = model.tables.find((t) => bare(t.name) === bare(target)) ?? r.fail(`No hay ninguna tabla «${wanted}»`, at)
-      const found = table.columns.find((c) => same(c.name, column)) ?? r.fail(`«${table.name}» no tiene la columna «${column}»`, at)
+      const table = model.tables.find((t) => bare(t.name) === bare(target)) ?? r.fail(`There is no table "${wanted}"`, at)
+      const found = table.columns.find((c) => same(c.name, column)) ?? r.fail(`"${table.name}" has no column "${column}"`, at)
       return [table.name, found.name]
     }
     for (const ref of raw) {
       const [from, to] = [find(ref.from), find(ref.to)]
-      if (from.join('.') === to.join('.')) r.fail('Una columna no puede apuntar a sí misma', ref.from.at)
+      if (from.join('.') === to.join('.')) r.fail('A column can\'t reference itself', ref.from.at)
       const key = [from.join('.'), to.join('.')].sort().join('|')
       if (seen.has(key)) continue
       seen.add(key)
@@ -349,14 +349,14 @@ export function parse(code: string): ParseResult {
   }
 }
 
-// --- Escribir ---------------------------------------------------------------
+// --- Writing ----------------------------------------------------------------
 
 const quote = (name: string) => (/^[\p{L}\p{N}_]+$/u.test(name) ? name : `"${name.replace(/["\n\\]/g, '')}"`)
 const quotePath = (name: string) => name.split('.').map(quote).join('.')
 const quoteType = (type: string) => (/^[^\s[\]{}"'`/]+?(\([^()]*\))?(\[\])*$/.test(type) ? type : `"${type.replace(/["\n\\]/g, '')}"`)
 const indent = (text: string) => text.split('\n').map((l) => `  ${l.trim() && l.replace(/^ {2}/, '')}`.trimEnd()).join('\n')
 
-export function write({ tables, refs, extras }: Model): string {
+export function writeDbml({ tables, refs, extras }: Model): string {
   const blocks = tables.map((t) => {
     const rows = t.columns.map((c) => {
       const marks = [c.pk && 'pk', c.notNull && 'not null', c.unique && 'unique', c.extras].filter(Boolean)
@@ -371,7 +371,7 @@ export function write({ tables, refs, extras }: Model): string {
   return [...blocks, ...(lines.length ? [lines.join('\n')] : []), ...(extras ? [extras] : [])].join('\n\n') + '\n'
 }
 
-/** Resumen para saber si dos esquemas dicen lo mismo, sin importar el orden ni los comentarios. */
+/** Summary used to tell whether two schemas say the same, regardless of order or comments. */
 export function signature({ tables, refs, extras }: Model): string {
   const line = (v: unknown) => JSON.stringify(v)
   return line([

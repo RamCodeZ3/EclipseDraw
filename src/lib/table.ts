@@ -1,7 +1,7 @@
 import type { Column, Point, ShapeElement } from '../types'
 import { LINE_HEIGHT, measure } from './text'
 
-/** Medidas de las tablas de base de datos: las comparten el dibujo, las relaciones y el ratón. */
+/** Database table metrics, shared by the drawing, the relations and the pointer. */
 export const TABLE_PAD = 14
 const MIN_WIDTH = 170
 
@@ -26,7 +26,7 @@ export function tableSize({ text, fontSize, columns = [] }: Sized): { w: number;
   }
 }
 
-/** Altura del centro de una columna. Si no existe, el de la cabecera. */
+/** Height of a column's center. If it doesn't exist, the header's. */
 export function rowY(table: ShapeElement, columnId?: string): number {
   const i = table.columns?.findIndex((c) => c.id === columnId) ?? -1
   const head = headHeight(table.fontSize)
@@ -38,7 +38,7 @@ export function columnAt(p: Point, table: ShapeElement, pad = 0): Column | undef
   return table.columns?.[Math.floor((p.y - table.y - headHeight(table.fontSize) - 3) / rowHeight(table.fontSize))]
 }
 
-/** Dónde está el texto de una celda. Sin columna, el nombre de la tabla. */
+/** Where a cell's text is. Without a column, the table name. */
 export function cellBox(table: ShapeElement, columnId: string | undefined, part: 'name' | 'type') {
   const c = table.columns?.find((x) => x.id === columnId)
   const mid = rowY(table, columnId)

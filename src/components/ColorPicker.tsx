@@ -4,8 +4,8 @@ import { hexToHsv, hsvToHex, type Hsv } from '../lib/palette'
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
 
 /**
- * Selector propio, dentro del panel: el del navegador se abre en una ventana
- * aparte que puede quedar fuera de la pantalla.
+ * Custom picker that lives inside the panel: the browser's own opens in a
+ * separate window that can end up off screen.
  */
 export default function ColorPicker({ label, value, onPick, onSave }: {
   label: string
@@ -51,9 +51,9 @@ export default function ColorPicker({ label, value, onPick, onSave }: {
         ref={area}
         role="slider"
         tabIndex={0}
-        aria-label={`${label}: intensidad y brillo`}
+        aria-label={`${label}: saturation and brightness`}
         aria-valuenow={Math.round(hsv.s * 100)}
-        aria-valuetext={`Intensidad ${Math.round(hsv.s * 100)}%, brillo ${Math.round(hsv.v * 100)}%`}
+        aria-valuetext={`Saturation ${Math.round(hsv.s * 100)}%, brightness ${Math.round(hsv.v * 100)}%`}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
           change(fromPointer(e))
@@ -74,7 +74,7 @@ export default function ColorPicker({ label, value, onPick, onSave }: {
         type="range"
         min={0}
         max={359}
-        aria-label={`${label}: tono`}
+        aria-label={`${label}: hue`}
         value={Math.round(hsv.h)}
         onChange={(e) => change({ ...hsv, h: Number(e.target.value) })}
         onPointerUp={() => onPick(hex)}
@@ -83,7 +83,7 @@ export default function ColorPicker({ label, value, onPick, onSave }: {
       />
       <div className="flex gap-2">
         <input
-          aria-label={`${label}: código`}
+          aria-label={`${label}: code`}
           value={typed ?? hex}
           maxLength={7}
           spellCheck={false}
@@ -93,7 +93,7 @@ export default function ColorPicker({ label, value, onPick, onSave }: {
         />
         <button type="button" onClick={() => onSave(hex)}
           className="h-10 flex-1 rounded-[10px] bg-sun font-semibold text-coal hover:opacity-85">
-          Guardar
+          Save
         </button>
       </div>
     </div>

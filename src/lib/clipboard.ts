@@ -8,12 +8,12 @@ import { textSize } from './text'
 
 const CLIP = 'eclipsedraw/clip'
 
-/** Última copia: permite pegar aunque el navegador no deje leer el portapapeles. */
+/** Last copy: allows pasting even if the browser won't let us read the clipboard. */
 let last = ''
 
 const notify = (notice: string) => useEditor.setState({ notice })
 
-/** La selección como texto para el portapapeles, o null si no hay nada elegido. */
+/** The selection as clipboard text, or null if nothing is selected. */
 export function copyText(): string | null {
   const { elements, selection } = useEditor.getState()
   if (!selection.length) return null
@@ -28,17 +28,17 @@ export function pasteText(text: string, at?: Point) {
     const data = JSON.parse(text)
     if (data?.type === CLIP) return paste(cleanElements(data.elements), at)
   } catch {
-    // No es un dibujo copiado: se pega como texto.
+    // Not a copied drawing: paste it as text.
   }
   const clean = text.trimEnd().replace(/\r/g, '').slice(0, 5000)
   paste([makeText(clean, { x: 0, y: 0 }, textSize(clean, style.fontSize), style)], at)
 }
 
-// --- Desde el menú: aquí no hay evento de copiar o pegar del navegador ---
+// --- From the menu: there is no browser copy or paste event here ---
 
 export function copySelection() {
   const text = copyText()
-  // Si falla, queda la copia interna para pegar dentro de la app.
+  // If it fails, the internal copy still allows pasting inside the app.
   if (text) navigator.clipboard?.writeText(text).catch(() => {})
 }
 
@@ -50,10 +50,10 @@ export function cutSelection() {
 export async function pasteFromMenu(at: Point) {
   const text = await navigator.clipboard?.readText().catch(() => '') ?? ''
   if (text || last) pasteText(text || last, at)
-  else notify('No hay nada que pegar, o el navegador no da permiso. Prueba con Ctrl V.')
+  else notify('There is nothing to paste, or the browser denied access. Try Ctrl V.')
 }
 
-/** Copia la selección, o todo el dibujo si no hay nada elegido. */
+/** Copies the selection, or the whole drawing if nothing is selected. */
 export async function copyImage(format: 'png' | 'svg') {
   const { elements, selection, theme, exportBackground } = useEditor.getState()
   const picked = selection.length ? pickElements(elements, selection) : elements
@@ -63,7 +63,7 @@ export async function copyImage(format: 'png' | 'svg') {
     await navigator.clipboard.write([clipboardImage(svg, format, 2)])
     notify(`${format.toUpperCase()} copiado. Ya puedes pegarlo.`)
   } catch {
-    notify('El navegador no dejó copiar la imagen. Usa Exportar para descargarla.')
+    notify('The browser did not allow copying the image. Use Export to download it.')
   } finally {
     dispose()
   }

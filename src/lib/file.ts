@@ -7,7 +7,7 @@ export const FILE_EXTENSION = '.eclipsedraw'
 
 export type Drawing = { name: string; elements: Element[] }
 
-export function serialize({ name, elements }: Drawing): string {
+export function serializeDrawing({ name, elements }: Drawing): string {
   return JSON.stringify({ type: 'eclipsedraw', version: 1, name, elements }, null, 2)
 }
 
@@ -31,7 +31,7 @@ function cleanColumns(raw: unknown): Column[] {
   })
 }
 
-/** Reconstruye un elemento campo a campo; devuelve null si no es válido. */
+/** Rebuilds an element field by field; returns null if it is not valid. */
 function cleanElement(raw: unknown): Element | null {
   if (!raw || typeof raw !== 'object') return null
   const r = raw as Record<string, unknown>
@@ -92,12 +92,12 @@ export function cleanElements(raw: unknown): Element[] {
   })
 }
 
-/** Lee un archivo de EclipseDraw. Devuelve null si el contenido no lo es. */
-export function parse(content: string): Drawing | null {
+/** Reads an EclipseDraw file. Returns null if the content is not one. */
+export function parseDrawing(content: string): Drawing | null {
   try {
     const data = JSON.parse(content)
     if (data?.type !== 'eclipsedraw' || !Array.isArray(data.elements)) return null
-    return { name: str(data.name, 120) || 'Sin título', elements: cleanElements(data.elements) }
+    return { name: str(data.name, 120) || 'Untitled', elements: cleanElements(data.elements) }
   } catch {
     return null
   }

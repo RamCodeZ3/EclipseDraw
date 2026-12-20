@@ -7,122 +7,122 @@ type ShapeInfo = {
   label: string
   w: number
   h: number
-  /** Otras palabras con las que se busca, marcas incluidas. */
+  /** Other words it can be found by, brands included. */
   keywords: string
-  /** Texto con el que nace. */
+  /** Text it starts with. */
   text?: string
 }
 
 const icon = (label: string, keywords: string): ShapeInfo => ({ label, keywords, w: 130, h: 100, text: label })
 
 export const SHAPES: Record<ShapeKind, ShapeInfo> = {
-  rect: { label: 'Cuadro', w: 160, h: 80, keywords: 'rectangulo caja proceso' },
-  ellipse: { label: 'Elipse', w: 150, h: 84, keywords: 'circulo' },
-  diamond: { label: 'Rombo', w: 160, h: 110, keywords: 'decision condicion if' },
-  note: { label: 'Nota', w: 180, h: 110, keywords: 'comentario postit' },
-  triangle: { label: 'Triángulo', w: 130, h: 110, keywords: '' },
-  hexagon: { label: 'Hexágono', w: 160, h: 100, keywords: 'preparacion puerto adaptador' },
-  zone: { label: 'Zona', w: 460, h: 300, keywords: 'grupo limite region vpc subred red contenedor marco c4 sistema', text: 'Zona' },
+  rect: { label: 'Rectangle', w: 160, h: 80, keywords: 'box process square' },
+  ellipse: { label: 'Ellipse', w: 150, h: 84, keywords: 'circle oval' },
+  diamond: { label: 'Diamond', w: 160, h: 110, keywords: 'decision condition if' },
+  note: { label: 'Note', w: 180, h: 110, keywords: 'comment sticky postit' },
+  triangle: { label: 'Triangle', w: 130, h: 110, keywords: '' },
+  hexagon: { label: 'Hexagon', w: 160, h: 100, keywords: 'preparation port adapter' },
+  zone: { label: 'Zone', w: 460, h: 300, keywords: 'group boundary region vpc subnet network container frame c4 system', text: 'Zone' },
 
-  terminator: { label: 'Inicio / fin', w: 150, h: 60, keywords: 'terminador empezar acabar' },
-  inout: { label: 'Entrada / salida', w: 170, h: 76, keywords: 'datos paralelogramo' },
-  document: { label: 'Documento', w: 150, h: 100, keywords: 'informe papel factura' },
-  subprocess: { label: 'Subproceso', w: 170, h: 80, keywords: 'predefinido funcion' },
-  manual: { label: 'Entrada manual', w: 160, h: 84, keywords: 'teclado formulario' },
-  delay: { label: 'Espera', w: 140, h: 76, keywords: 'retraso demora' },
-  connector: { label: 'Conector', w: 60, h: 60, keywords: 'circulo enlace pagina' },
+  terminator: { label: 'Start / end', w: 150, h: 60, keywords: 'terminator begin finish' },
+  inout: { label: 'Input / output', w: 170, h: 76, keywords: 'data parallelogram io' },
+  document: { label: 'Document', w: 150, h: 100, keywords: 'report paper invoice' },
+  subprocess: { label: 'Subprocess', w: 170, h: 80, keywords: 'predefined function' },
+  manual: { label: 'Manual input', w: 160, h: 84, keywords: 'keyboard form' },
+  delay: { label: 'Delay', w: 140, h: 76, keywords: 'wait pause' },
+  connector: { label: 'Connector', w: 60, h: 60, keywords: 'circle link page' },
 
-  server: { label: 'Servidor', w: 160, h: 100, keywords: 'backend servicio node nginx express django spring' },
-  database: { label: 'Base de datos', w: 140, h: 110, keywords: 'db sql postgres mysql mongo rds dynamodb firestore' },
-  queue: { label: 'Cola', w: 180, h: 76, keywords: 'mensajes kafka rabbitmq sqs' },
+  server: { label: 'Server', w: 160, h: 100, keywords: 'backend service node nginx express django spring' },
+  database: { label: 'Database', w: 140, h: 110, keywords: 'db sql postgres mysql mongo rds dynamodb firestore' },
+  queue: { label: 'Queue', w: 180, h: 76, keywords: 'messages kafka rabbitmq sqs' },
   api: icon('API', 'rest endpoint json http'),
-  graphql: icon('GraphQL', 'api grafo apollo'),
-  gateway: icon('API Gateway', 'puerta entrada proxy kong'),
-  microservice: icon('Microservicio', 'servicio modulo'),
-  worker: icon('Worker', 'proceso segundo plano job celery'),
-  cron: icon('Tarea programada', 'cron horario scheduler eventbridge'),
-  cache: icon('Caché', 'redis memcached elasticache memoria'),
-  auth: icon('Autenticación', 'login jwt oauth sesion cognito auth0 clave'),
-  webhook: icon('Webhook', 'evento callback'),
-  realtime: icon('Tiempo real', 'websocket socket pusher directo'),
-  search: icon('Buscador', 'elasticsearch algolia indice opensearch'),
-  replica: icon('Réplica', 'copia respaldo backup lectura base de datos'),
-  files: icon('Archivos', 'carpeta subida documentos'),
-  logs: icon('Registros', 'logs bitacora auditoria'),
-  email: icon('Correo', 'email smtp ses sendgrid'),
-  notification: icon('Notificación', 'push aviso sns fcm campana'),
-  payment: icon('Pagos', 'stripe paypal tarjeta cobro'),
-  ai: icon('IA', 'modelo llm inteligencia artificial machine learning bedrock'),
-  entity: { label: 'Tabla', w: 180, h: 130, keywords: 'entidad relacion er esquema modelo columnas', text: 'Tabla\nid\nnombre' },
-  class: { label: 'Clase', w: 190, h: 150, keywords: 'uml objeto metodo atributo', text: 'Clase\natributo\n--\nmetodo()' },
+  graphql: icon('GraphQL', 'api graph apollo'),
+  gateway: icon('API Gateway', 'door entry proxy kong'),
+  microservice: icon('Microservice', 'service module'),
+  worker: icon('Worker', 'background process job celery'),
+  cron: icon('Scheduled job', 'cron schedule scheduler eventbridge'),
+  cache: icon('Cache', 'redis memcached elasticache memory'),
+  auth: icon('Authentication', 'login jwt oauth session cognito auth0 key'),
+  webhook: icon('Webhook', 'event callback'),
+  realtime: icon('Realtime', 'websocket socket pusher live'),
+  search: icon('Search', 'elasticsearch algolia index opensearch'),
+  replica: icon('Replica', 'copy backup read database'),
+  files: icon('Files', 'folder upload documents'),
+  logs: icon('Logs', 'logs journal audit'),
+  email: icon('Email', 'mail smtp ses sendgrid'),
+  notification: icon('Notification', 'push alert sns fcm bell'),
+  payment: icon('Payments', 'stripe paypal card charge'),
+  ai: icon('IA', 'model llm artificial intelligence machine learning bedrock'),
+  entity: { label: 'Table', w: 180, h: 130, keywords: 'entity relation er schema model columns', text: 'Table\nid\nname' },
+  class: { label: 'Class', w: 190, h: 150, keywords: 'uml object method attribute', text: 'Class\nattribute\n--\nmethod()' },
 
-  cloud: { label: 'Nube', w: 180, h: 116, keywords: 'internet externo aws azure google gcp' },
-  cdn: icon('CDN', 'cloudfront cloudflare global red distribucion'),
-  dns: icon('DNS', 'dominio route53'),
-  balancer: icon('Balanceador', 'load balancer elb alb carga'),
-  firewall: icon('Firewall', 'waf muro seguridad'),
-  vpn: icon('Seguridad', 'vpn escudo proteccion certificado ssl'),
-  router: icon('Router', 'red nat enrutador'),
-  vm: icon('Máquina virtual', 'ec2 compute engine instancia cpu'),
-  function: icon('Función', 'lambda serverless cloud functions edge'),
-  container: icon('Contenedor', 'docker fargate cloud run imagen'),
-  cluster: icon('Clúster', 'kubernetes k8s eks gke ecs aks pods'),
-  bucket: icon('Bucket', 'almacenamiento s3 storage blob objetos archivos'),
-  warehouse: icon('Data warehouse', 'bigquery redshift snowflake analitica'),
-  stream: icon('Flujo de eventos', 'kinesis stream kafka'),
-  pubsub: icon('Pub/Sub', 'eventos sns publicar suscribir tema'),
-  secrets: icon('Secretos', 'vault claves kms candado'),
-  permissions: icon('Permisos', 'iam roles usuarios'),
-  monitoring: icon('Monitoreo', 'cloudwatch grafana datadog metricas alertas'),
-  pipeline: icon('Despliegue', 'ci cd pipeline jenkins github actions'),
-  repository: icon('Repositorio', 'git github gitlab codigo'),
-  registry: icon('Paquetes', 'registro ecr npm artefactos'),
+  cloud: { label: 'Cloud', w: 180, h: 116, keywords: 'internet external aws azure google gcp' },
+  cdn: icon('CDN', 'cloudfront cloudflare global network distribution'),
+  dns: icon('DNS', 'domain route53'),
+  balancer: icon('Load balancer', 'balancer elb alb traffic'),
+  firewall: icon('Firewall', 'waf wall security'),
+  vpn: icon('Security', 'vpn shield protection certificate ssl'),
+  router: icon('Router', 'network nat'),
+  vm: icon('Virtual machine', 'ec2 compute engine instance cpu'),
+  function: icon('Function', 'lambda serverless cloud functions edge'),
+  container: icon('Container', 'docker fargate cloud run image'),
+  cluster: icon('Cluster', 'kubernetes k8s eks gke ecs aks pods'),
+  bucket: icon('Bucket', 'storage s3 blob objects files'),
+  warehouse: icon('Data warehouse', 'bigquery redshift snowflake analytics'),
+  stream: icon('Event stream', 'kinesis stream kafka'),
+  pubsub: icon('Pub/Sub', 'events sns publish subscribe topic'),
+  secrets: icon('Secrets', 'vault keys kms lock'),
+  permissions: icon('Permissions', 'iam roles users'),
+  monitoring: icon('Monitoring', 'cloudwatch grafana datadog metrics alerts'),
+  pipeline: icon('Deployment', 'ci cd pipeline jenkins github actions'),
+  repository: icon('Repository', 'git github gitlab code'),
+  registry: icon('Packages', 'registry ecr npm artifacts'),
 
-  browser: { label: 'Web', w: 180, h: 120, keywords: 'navegador frontend pantalla pagina ventana' },
-  button: { label: 'Botón', w: 120, h: 46, keywords: 'accion cta', text: 'Botón' },
-  input: { label: 'Campo', w: 210, h: 46, keywords: 'input texto formulario', text: 'Escribe aquí' },
-  select: { label: 'Lista desplegable', w: 210, h: 46, keywords: 'select dropdown combo', text: 'Elige' },
-  checkbox: { label: 'Casilla', w: 160, h: 30, keywords: 'checkbox radio marcar', text: 'Opción' },
-  toggle: { label: 'Interruptor', w: 170, h: 30, keywords: 'switch toggle', text: 'Activar' },
-  navbar: { label: 'Barra superior', w: 380, h: 56, keywords: 'navbar menu header cabecera', text: 'Marca' },
-  sidebar: { label: 'Menú lateral', w: 150, h: 260, keywords: 'sidebar navegacion', text: 'Menú' },
-  card: { label: 'Tarjeta', w: 200, h: 210, keywords: 'card producto', text: 'Título' },
-  modal: { label: 'Ventana modal', w: 300, h: 190, keywords: 'dialogo popup', text: 'Mensaje' },
-  tabs: { label: 'Pestañas', w: 300, h: 48, keywords: 'tabs', text: 'Inicio' },
-  grid: { label: 'Tabla de datos', w: 300, h: 180, keywords: 'table filas columnas', text: 'Datos' },
-  list: { label: 'Lista', w: 220, h: 200, keywords: 'elementos', text: 'Lista' },
-  image: { label: 'Imagen', w: 190, h: 130, keywords: 'foto banner' },
-  chart: { label: 'Gráfica', w: 220, h: 150, keywords: 'barras dashboard panel', text: 'Ventas' },
-  component: icon('Componente', 'react vue angular pieza'),
-  state: icon('Estado', 'redux zustand store contexto'),
-  routes: icon('Rutas', 'router navegacion paginas'),
-  styles: icon('Estilos', 'css tailwind tema diseno'),
+  browser: { label: 'Web', w: 180, h: 120, keywords: 'browser frontend screen page window' },
+  button: { label: 'Button', w: 120, h: 46, keywords: 'action cta', text: 'Button' },
+  input: { label: 'Input', w: 210, h: 46, keywords: 'field text form', text: 'Type here' },
+  select: { label: 'Dropdown', w: 210, h: 46, keywords: 'select dropdown combo', text: 'Choose' },
+  checkbox: { label: 'Checkbox', w: 160, h: 30, keywords: 'radio tick', text: 'Option' },
+  toggle: { label: 'Toggle', w: 170, h: 30, keywords: 'switch', text: 'Enable' },
+  navbar: { label: 'Top bar', w: 380, h: 56, keywords: 'navbar menu header', text: 'Brand' },
+  sidebar: { label: 'Sidebar', w: 150, h: 260, keywords: 'navigation menu', text: 'Menu' },
+  card: { label: 'Card', w: 200, h: 210, keywords: 'product', text: 'Title' },
+  modal: { label: 'Modal', w: 300, h: 190, keywords: 'dialog popup', text: 'Message' },
+  tabs: { label: 'Tabs', w: 300, h: 48, keywords: 'tabs', text: 'Home' },
+  grid: { label: 'Data grid', w: 300, h: 180, keywords: 'table rows columns', text: 'Data' },
+  list: { label: 'List', w: 220, h: 200, keywords: 'items', text: 'List' },
+  image: { label: 'Image', w: 190, h: 130, keywords: 'photo picture banner' },
+  chart: { label: 'Chart', w: 220, h: 150, keywords: 'bars graph dashboard', text: 'Sales' },
+  component: icon('Component', 'react vue angular piece'),
+  state: icon('State', 'redux zustand store context'),
+  routes: icon('Routes', 'router navigation pages'),
+  styles: icon('Styles', 'css tailwind theme design'),
 
   schema: {
-    label: 'Base de datos con tablas', w: 600, h: 260, text: 'Base de datos',
-    keywords: 'sql relacional er entidad relacion esquema dbml dbdiagram codigo',
+    label: 'Database with tables', w: 600, h: 260, text: 'Database',
+    keywords: 'sql relational er entity relation dbml dbdiagram code',
   },
-  dbtable: { label: 'Tabla suelta', w: 200, h: 130, keywords: 'sql columnas campos entidad', text: 'tabla' },
+  dbtable: { label: 'Single table', w: 200, h: 130, keywords: 'sql columns fields entity', text: 'table' },
 
-  user: { label: 'Usuario', w: 110, h: 130, keywords: 'persona cliente actor' },
-  phone: { label: 'Teléfono', w: 170, h: 340, keywords: 'movil android ios iphone app' },
-  tablet: { label: 'Tableta', w: 270, h: 360, keywords: 'ipad' },
-  desktop: { label: 'Escritorio', w: 280, h: 220, keywords: 'monitor ordenador pc computadora' },
-  tabbar: { label: 'Barra inferior', w: 170, h: 48, keywords: 'tab bar navegacion movil' },
-  store: icon('Tienda de apps', 'app store google play'),
-  localdb: icon('Datos locales', 'sqlite almacenamiento dispositivo offline'),
-  offline: icon('Sin conexión', 'offline'),
-  camera: icon('Cámara', 'foto escaner qr'),
-  microphone: icon('Micrófono', 'voz audio'),
-  location: icon('Ubicación', 'gps mapa maps'),
-  biometrics: icon('Biometría', 'huella face id'),
+  user: { label: 'User', w: 110, h: 130, keywords: 'person customer actor' },
+  phone: { label: 'Phone', w: 170, h: 340, keywords: 'mobile android ios iphone app' },
+  tablet: { label: 'Tablet', w: 270, h: 360, keywords: 'ipad' },
+  desktop: { label: 'Desktop', w: 280, h: 220, keywords: 'monitor computer pc screen' },
+  tabbar: { label: 'Bottom bar', w: 170, h: 48, keywords: 'tab bar navigation mobile' },
+  store: icon('App store', 'app store google play'),
+  localdb: icon('Local data', 'sqlite storage device offline'),
+  offline: icon('Offline', 'no connection network'),
+  camera: icon('Camera', 'photo scanner qr'),
+  microphone: icon('Microphone', 'voice audio'),
+  location: icon('Location', 'gps mapa maps'),
+  biometrics: icon('Biometrics', 'huella face id'),
   bluetooth: icon('Bluetooth', 'nfc iot sensor'),
 }
 
 export const CATEGORIES: { title: string; kinds: ShapeKind[] }[] = [
-  { title: 'Básicas', kinds: ['rect', 'ellipse', 'diamond', 'triangle', 'hexagon', 'note', 'zone'] },
-  { title: 'Flujo', kinds: ['terminator', 'inout', 'document', 'subprocess', 'manual', 'delay', 'connector'] },
-  { title: 'Base de datos', kinds: ['schema', 'dbtable'] },
+  { title: 'Basic', kinds: ['rect', 'ellipse', 'diamond', 'triangle', 'hexagon', 'note', 'zone'] },
+  { title: 'Flow', kinds: ['terminator', 'inout', 'document', 'subprocess', 'manual', 'delay', 'connector'] },
+  { title: 'Database', kinds: ['schema', 'dbtable'] },
   {
     title: 'Backend',
     kinds: ['server', 'database', 'queue', 'api', 'graphql', 'gateway', 'microservice', 'worker', 'cron', 'cache',
@@ -130,7 +130,7 @@ export const CATEGORIES: { title: string; kinds: ShapeKind[] }[] = [
       'entity', 'class'],
   },
   {
-    title: 'Nube',
+    title: 'Cloud',
     kinds: ['cloud', 'cdn', 'dns', 'balancer', 'firewall', 'vpn', 'router', 'vm', 'function', 'container', 'cluster',
       'bucket', 'warehouse', 'stream', 'pubsub', 'secrets', 'permissions', 'monitoring', 'pipeline', 'repository',
       'registry'],
@@ -147,19 +147,22 @@ export const CATEGORIES: { title: string; kinds: ShapeKind[] }[] = [
   },
 ]
 
+/** Drag-and-drop type for shapes taken from the library. */
+export const SHAPE_MIME = 'application/x-eclipsedraw-shape'
+
 export const isIcon = (kind: ShapeKind): kind is IconKind => Object.hasOwn(ICONS, kind)
 
-/** Al moverlas se llevan lo que tienen dentro. */
+/** Moving them takes along what they contain. */
 export const CONTAINERS: ReadonlySet<ShapeKind> = new Set(['zone', 'schema', 'browser', 'phone', 'tablet', 'desktop', 'modal', 'card'])
 
-/** Su texto va fuera del relleno, sobre el lienzo. */
+/** Their text sits outside the fill, on the canvas. */
 const OUTSIDE: ReadonlySet<ShapeKind> = new Set(['user', 'zone', 'schema', 'checkbox', 'toggle'])
 export const isLabelOutside = (kind: ShapeKind) => isIcon(kind) || OUTSIDE.has(kind)
 
-/** Recuadros: solo cuentan su borde y su título; dentro se trabaja como en el lienzo. */
+/** Frames: only their border and title count; inside, it works like the canvas. */
 export const isFrame = (kind: ShapeKind) => kind === 'zone' || kind === 'schema'
 
-/** La primera línea es el título; las demás, filas. Una línea "--" separa. */
+/** The first line is the title; the rest are rows. A "--" line is a separator. */
 export const isRecord = (kind: ShapeKind) => kind === 'entity' || kind === 'class'
 
 const TOP_LEFT: ReadonlySet<ShapeKind> = new Set(['zone', 'schema', 'entity', 'class', 'grid', 'list', 'chart', 'sidebar'])
@@ -169,13 +172,13 @@ export function labelAlign(kind: ShapeKind): { left: boolean; top: boolean } {
   return { left: TOP_LEFT.has(kind) || MIDDLE_LEFT.has(kind), top: TOP_LEFT.has(kind) || isIcon(kind) }
 }
 
-/** `tiny`: detalle tan pequeño que a mano sería un borrón. */
+/** `tiny`: a detail so small that it would be a smudge if hand-drawn. */
 export type ShapePath = {
   d: string
   filled: boolean
   tiny?: boolean
   dashed?: boolean
-  /** Coloca un trazo dibujado en otra escala. */
+  /** Places a path drawn at another scale. */
   at?: { x: number; y: number; k: number }
 }
 
@@ -192,11 +195,11 @@ const capHeight = (h: number) => Math.min(14, h * 0.16)
 const headerHeight = (h: number) => Math.min(24, h * 0.25)
 const queueSlot = (w: number) => Math.min(16, w * 0.1)
 
-/** Parte del alto y del ancho que ocupa el dibujo de un icono con texto. */
+/** Share of the height and width taken by the drawing of an icon with text. */
 const ICON_H = 0.62
 const ICON_W = 0.46
 const iconSize = (w: number, h: number) => Math.min(h * ICON_H, w * ICON_W)
-/** Quita o devuelve el texto de un icono sin que el dibujo cambie de tamaño ni de sitio. */
+/** Removes or restores an icon's text without changing the drawing's size or place. */
 export function withIconText(el: ShapeElement, show: boolean): ShapeElement {
   if (!isIcon(el.kind) || show === !el.bare) return el
   if (!show) {
@@ -214,7 +217,7 @@ export function withIconText(el: ShapeElement, show: boolean): ShapeElement {
 
 const recordHeader = (fontSize: number) => fontSize * LINE_HEIGHT + 12
 
-/** Sol y montaña: la marca de "aquí va una imagen". */
+/** Sun and mountain: the sign for "an image goes here". */
 function picture(w: number, h: number): string[] {
   const r = Math.min(w, h) * 0.09
   return [
@@ -223,7 +226,7 @@ function picture(w: number, h: number): string[] {
   ]
 }
 
-/** Trazos de la forma con origen en (0, 0). El modo a mano usa los mismos. */
+/** Paths of the shape with origin at (0, 0). Hand-drawn mode uses the same ones. */
 export function shapePaths(kind: ShapeKind, w: number, h: number, fontSize = 18, bare = false): ShapePath[] {
   const body = (d: string): ShapePath => ({ d, filled: true })
   const line = (d: string): ShapePath => ({ d, filled: false })
@@ -437,7 +440,7 @@ export function shapePaths(kind: ShapeKind, w: number, h: number, fontSize = 18,
   }
 }
 
-/** Zona de la forma, relativa a ella, donde va el texto. */
+/** Area of the shape, relative to it, where the text goes. */
 export function labelBox(kind: ShapeKind, w: number, h: number): Box {
   const pad = 10
   if (isIcon(kind)) {
@@ -488,7 +491,7 @@ export function labelBox(kind: ShapeKind, w: number, h: number): Box {
   }
 }
 
-/** Alto necesario para que el texto no se salga de la forma. */
+/** Height needed so the text doesn't overflow the shape. */
 export function heightForText(el: ShapeElement): number {
   if (el.kind === 'dbtable') return tableSize(el).h
   if (!el.text || el.bare) return el.h

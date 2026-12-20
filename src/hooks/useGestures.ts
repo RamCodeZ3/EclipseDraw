@@ -17,7 +17,7 @@ type Gesture = {
   cancel?: () => void
 }
 
-/** `row`: columna sobre la que se soltaría una relación. */
+/** `row`: column a relation would be dropped on. */
 export type Overlay = { marquee: Box | null; guides: Guide[]; target: string | null; row: Box | null }
 const NOTHING: Overlay = { marquee: null, guides: [], target: null, row: null }
 
@@ -32,6 +32,338 @@ function toWorld(screen: Point): Point {
 const replace = (el: Element) =>
   editor().set({ elements: editor().elements.map((e) => (e.id === el.id ? el : e)) })
 
+/** What gestures need from the canvas component. */
+export type GestureUi = {
+  setOverlay: (next: Overlay | ((now: Overlay) => Overlay)) => void
+  setPanning: (panning: boolean) => void
+  pointers: RefObject<Map<number, Point>>
+  space: RefObject<boolean>
+}
+
+export function pan(ui: GestureUi, start: Point): Gesture {
+  const { view } = editor()
+  ui.setPanning(true)
+  const stop = () => ui.setPanning(ui.space.current)
+  return {
+    move: ({ screen }) =>
+      editor().set({ view: { ...view, x: view.x + screen.x - start.x, y: view.y + screen.y - start.y } }),
+    end: stop,
+    cancel: stop,
+  }
+}
+
+export function pinch(ui: GestureUi): Gesture {
+  const read = () => {
+    const [a, b] = [...ui.pointers.current.values()]
+    return { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, span: Math.max(distance(a, b), 1) }
+  }
+  const first = read()
+  const { view } = editor()
+  return {
+    move: () => {
+      if (ui.pointers.current.size < 2) return
+      const { mid, span } = read()
+      const zoom = clampZoom(view.zoom * (span / first.span))
+      const k = zoom / view.zoom
+      editor().set({ view: { zoom, x: mid.x - (first.mid.x - view.x) * k, y: mid.y - (first.mid.y - view.y) * k } })
+    },
+  }
+}
+
+/** Gesture that changes elements: a single history step, or none if cancelled. */
+export function editing(ui: GestureUi, move: (i: Input) => void, end?: (i: Input) => void): Gesture {
+  const before = editor().elements
+  const { selection } = editor()
+  const finish = () => {
+    ui.setOverlay(NOTHING)
+    editor().set({ busy: false })
+  }
+  return {
+    move: (i) => {
+      if (!editor().busy) editor().set({ busy: true })
+      move(i)
+    },
+    end: (i) => {
+      end?.(i)
+      finish()
+      editor().commit(before)
+    },
+    cancel: () => {
+      editor().set({ elements: before, selection })
+      finish()
+    },
+  }
+}
+
+export function createShape(ui: GestureUi, start: Input): Gesture {
+  const { tool, style, elements, set } = editor()
+  const el = makeShape(tool as 'rect' | 'ellipse' | 'diamond', start.world, style)
+  let dragged = false
+  return editing(ui, (i) => {
+    if (!dragged && distance(i.screen, start.screen) < DRAG_START) return
+    dragged = true
+    const box = boxFrom(start.world, i.world)
+    if (i.shift) {
+      const side = Math.max(box.w, box.h)
+      if (i.world.x < start.world.x) box.x = start.world.x - side
+      if (i.world.y < start.world.y) box.y = start.world.y - side
+      box.w = box.h = side
+    }
+    set({ elements: [...elements, { ...el, ...box, w: Math.max(box.w, 8), h: Math.max(box.h, 8) }] })
+  }, () => {
+    if (!dragged) set({ elements: [...elements, el] })
+    set({ selection: [el.id], tool: 'select' })
+  })
+}
+
+export function createLink(ui: GestureUi, start: Input): Gesture {
+  const { tool, style, elements, set } = editor()
+  const pad = 8 / editor().view.zoom
+  const from = shapeAt(start.world, elements, pad)
+  const link: LinkElement = { ...makeLink(start.world, start.world, tool === 'arrow', style), startId: from?.id }
+  let current = link
+  let dragged = false
+  return editing(ui, (i) => {
+    if (!dragged && distance(i.screen, start.screen) < DRAG_START) return
+    dragged = true
+    const to = i.free ? undefined : shapeAt(i.world, elements, pad)
+    const end = i.shift && !to ? snapAngle(start.world, i.world) : i.world
+    current = { ...link, end, endId: to && to.id !== from?.id ? to.id : undefined }
+    set({ elements: [...elements, current] })
+    ui.setOverlay({ ...NOTHING, target: current.endId ?? null })
+  }, () => {
+    if (dragged) set({ selection: [link.id], tool: 'select' })
+  })
+}
+
+export function createDraw(ui: GestureUi, start: Input): Gesture {
+  const { style, elements, set } = editor()
+  const el = makeDraw(start.world, style)
+  if (el.type !== 'draw') return {}
+  let points = el.points
+  set({ elements: [...elements, el] })
+  const g = editing(ui, (i) => {
+    if (distance(points[points.length - 1], i.world) < 2 / editor().view.zoom) return
+    points = [...points, i.world]
+    set({ elements: [...elements, { ...el, points }] })
+  })
+  return {
+    ...g,
+    end: () => {
+      ui.setOverlay(NOTHING)
+      set({ busy: false })
+      editor().commit(elements)
+    },
+    cancel: () => set({ elements, busy: false }),
+  }
+}
+
+export function erase(ui: GestureUi, start: Input, tolerance: number): Gesture {
+  let last = start.world
+  const eraseAt = (p: Point) => {
+    const { elements, set } = editor()
+    const hit = topHit(p, elements.filter((e) => !e.locked), toMap(elements), tolerance)
+    if (hit) set({ elements: withoutElements(elements, new Set([hit.id])) })
+  }
+  const g = editing(ui, ({ world }) => {
+    const steps = Math.ceil(distance(last, world) / Math.max(tolerance, 1))
+    for (let n = 1; n <= steps; n++) {
+      eraseAt({ x: last.x + ((world.x - last.x) * n) / steps, y: last.y + ((world.y - last.y) * n) / steps })
+    }
+    last = world
+  })
+  eraseAt(start.world)
+  return g
+}
+
+/** Selection box. On a locked element, a click selects it and a drag selects as it would on the canvas. */
+export function marquee(ui: GestureUi, start: Input, onLocked?: string): Gesture {
+  const keep = start.shift ? editor().selection : []
+  let dragged = false
+  if (onLocked) {
+    const { selection, select } = editor()
+    select(!start.shift ? [onLocked]
+      : selection.includes(onLocked) ? selection.filter((id) => id !== onLocked) : [...selection, onLocked])
+  } else {
+    editor().set({ selection: keep })
+  }
+  return {
+    move: ({ world, screen }) => {
+      if (!dragged && distance(screen, start.screen) < DRAG_START) return
+      dragged = true
+      const box = boxFrom(start.world, world)
+      const { elements, select } = editor()
+      const map = toMap(elements)
+      const inside = elements.filter((e) => !e.locked && touches(e, box, map)).map((e) => e.id)
+      select([...new Set([...keep, ...inside])])
+      ui.setOverlay({ ...NOTHING, marquee: box })
+    },
+    end: () => ui.setOverlay(NOTHING),
+    cancel: () => ui.setOverlay(NOTHING),
+  }
+}
+
+export function drag(ui: GestureUi, start: Input, hit: Element, copy: boolean): Gesture {
+  const { selection, select } = editor()
+  const already = selection.includes(hit.id)
+  if (start.shift) {
+    select(already ? selection.filter((id) => id !== hit.id) : [...selection, hit.id])
+    if (already) return {}
+  } else if (!already) {
+    select([hit.id])
+  }
+  let base = editor().elements
+  let ids = withContents(new Set(editor().selection), base)
+  for (const e of base) if (e.locked) ids.delete(e.id)
+  let moved = false
+  let box: Box | null = null
+  let others: Box[] = []
+  const { set } = editor()
+
+  const g = editing(ui, (i) => {
+    if (!moved) {
+      if (copy) {
+        const copies = cloneElements(pickElements(base, [...ids]), 0, 0)
+        base = [...base, ...copies]
+        ids = new Set(copies.map((c) => c.id))
+        set({ selection: [...ids] })
+      }
+      moved = true
+      box = boundsOfAll(base.filter((e) => ids.has(e.id) && e.type !== 'link'), toMap(base))
+      others = base.flatMap((e) => (e.type === 'shape' && !ids.has(e.id) ? [e] : []))
+    }
+    let dx = i.world.x - start.world.x
+    let dy = i.world.y - start.world.y
+    if (i.shift) {
+      if (Math.abs(dx) > Math.abs(dy)) dy = 0
+      else dx = 0
+    }
+    let guides: Guide[] = []
+    if (box && !i.free && !i.shift) {
+      const snap = snapBox({ ...box, x: box.x + dx, y: box.y + dy }, others, 6 / editor().view.zoom)
+      dx += snap.dx
+      dy += snap.dy
+      guides = snap.guides
+    }
+    set({ elements: growSchemas(base.map((e) => (ids.has(e.id) ? moveElement(e, dx, dy) : e))) })
+    ui.setOverlay({ ...NOTHING, guides })
+  })
+  return {
+    ...g,
+    move: (i) => {
+      if (moved || distance(i.screen, start.screen) >= DRAG_START) g.move?.(i)
+    },
+    end: (i) => {
+      // Clicking one of several selected elements leaves only that one selected.
+      if (!moved && already && !start.shift) {
+        // On a table that is already selected, a click writes in the cell.
+        if (isTable(hit) && selection.length === 1) editor().set({ cell: cellAt(start.world, hit) })
+        select([hit.id])
+      }
+      g.end?.(i)
+    },
+  }
+}
+
+export function resize(ui: GestureUi, handle: string): Gesture {
+  const { elements, selection, set } = editor()
+  const ids = new Set(elements.filter((e) => selection.includes(e.id) && !e.locked).map((e) => e.id))
+  const picked = elements.filter((e) => ids.has(e.id))
+  const from = boundsOfAll(picked, toMap(elements))
+  if (!from) return {}
+  const proportional = picked.some((e) => e.type === 'text')
+  return editing(ui, (i) => {
+    let x1 = from.x, y1 = from.y, x2 = from.x + from.w, y2 = from.y + from.h
+    const min = 10
+    if (handle.includes('w')) x1 = Math.min(i.world.x, x2 - min)
+    if (handle.includes('e')) x2 = Math.max(i.world.x, x1 + min)
+    if (handle.includes('n')) y1 = Math.min(i.world.y, y2 - min)
+    if (handle.includes('s')) y2 = Math.max(i.world.y, y1 + min)
+    if ((proportional || i.shift) && handle.length === 2 && from.w && from.h) {
+      const k = Math.max((x2 - x1) / from.w, (y2 - y1) / from.h)
+      if (handle.includes('w')) x1 = x2 - from.w * k
+      else x2 = x1 + from.w * k
+      if (handle.includes('n')) y1 = y2 - from.h * k
+      else y2 = y1 + from.h * k
+    }
+    const to = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 }
+    set({
+      elements: elements.map((e) => {
+        if (!ids.has(e.id)) return e
+        const next = scaleElement(e, from, to)
+        return next.type === 'shape' ? { ...next, h: heightForText(next) } : next
+      }),
+    })
+  })
+}
+
+/** Pulls a relation from one column to another. With `old`, moves an existing one. */
+export function connect(ui: GestureUi, from: Field, old?: LinkElement): Gesture {
+  const { elements, set, selection } = editor()
+  const others = elements.filter((e) => e !== old)
+  const table = elements.find((e) => e.id === from.table)
+  let to: Field | undefined
+  const finish = () => {
+    ui.setOverlay(NOTHING)
+    set({ busy: false })
+  }
+  return {
+    move: ({ world }) => {
+      const over = shapeAt(world, others.filter(isTable), 10 / editor().view.zoom)
+      const column = over && columnAt(world, over, 10 / editor().view.zoom)
+      const valid = column && !(over.id === from.table && column.id === from.column)
+      to = valid ? { table: over.id, column: column.id } : undefined
+      const line: LinkElement = {
+        ...makeLink(world, world, false, { ...editor().style, stroke: 'sun', strokeWidth: 2, rough: false }), rel: '-',
+        startId: from.table, startField: from.column, endId: to?.table, endField: to?.column,
+      }
+      set({ busy: true, elements: [...others, line] })
+      const row = over && rowHeight(over.fontSize)
+      ui.setOverlay({ ...NOTHING, row: to ? { x: over!.x, y: rowY(over!, column!.id) - row! / 2, w: over!.w, h: row! } : null })
+    },
+    end: () => {
+      finish()
+      set({ elements, selection })
+      if (!to) return
+      const target = elements.find((e) => e.id === to!.table)
+      const made = relate(others, from, to)
+      if (!made) {
+        if (isTable(target) && isTable(table) && target.schemaId !== table.schemaId) {
+          set({ notice: 'Only tables in the same frame can be related.' })
+        }
+        return
+      }
+      set({ elements: made.elements, selection: [made.id] })
+      editor().commit(elements)
+    },
+    cancel: () => {
+      finish()
+      set({ elements, selection })
+    },
+  }
+}
+
+export function moveEnd(ui: GestureUi, link: LinkElement, end: 'start' | 'end'): Gesture {
+  const { elements } = editor()
+  const others = elements.filter((e) => e.id !== link.id)
+  const opposite = end === 'start' ? link.endId : link.startId
+  return editing(ui, (i) => {
+    const shape = i.free ? undefined : shapeAt(i.world, others, 8 / editor().view.zoom)
+    const id = shape && shape.id !== opposite ? shape.id : undefined
+    replace(end === 'start'
+      ? { ...link, start: i.world, startId: id }
+      : { ...link, end: i.world, endId: id })
+    ui.setOverlay({ ...NOTHING, target: id ?? null })
+  })
+}
+
+function snapAngle(from: Point, to: Point): Point {
+  const step = Math.PI / 12
+  const angle = Math.round(Math.atan2(to.y - from.y, to.x - from.x) / step) * step
+  const len = distance(from, to)
+  return { x: from.x + Math.cos(angle) * len, y: from.y + Math.sin(angle) * len }
+}
+
 export function useGestures(ref: RefObject<HTMLElement | null>) {
   const [overlay, setOverlay] = useState<Overlay>(NOTHING)
   const [panning, setPanning] = useState(false)
@@ -39,8 +371,9 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
   const gesture = useRef<Gesture | null>(null)
   const pointers = useRef(new Map<number, Point>())
   const space = useRef(false)
+  const ui: GestureUi = { setOverlay, setPanning, pointers, space }
 
-  // Rueda: mover el lienzo; con Ctrl o gesto de pellizco, acercar.
+  // Wheel: pan the canvas; with Ctrl or a pinch gesture, zoom.
   useEffect(() => {
     const node = ref.current
     if (!node) return
@@ -89,352 +422,35 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
     }
   }, [])
 
-  function pan(start: Point): Gesture {
-    const { view } = editor()
-    setPanning(true)
-    const stop = () => setPanning(space.current)
-    return {
-      move: ({ screen }) =>
-        editor().set({ view: { ...view, x: view.x + screen.x - start.x, y: view.y + screen.y - start.y } }),
-      end: stop,
-      cancel: stop,
-    }
-  }
-
-  function pinch(): Gesture {
-    const read = () => {
-      const [a, b] = [...pointers.current.values()]
-      return { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, span: Math.max(distance(a, b), 1) }
-    }
-    const first = read()
-    const { view } = editor()
-    return {
-      move: () => {
-        if (pointers.current.size < 2) return
-        const { mid, span } = read()
-        const zoom = clampZoom(view.zoom * (span / first.span))
-        const k = zoom / view.zoom
-        editor().set({ view: { zoom, x: mid.x - (first.mid.x - view.x) * k, y: mid.y - (first.mid.y - view.y) * k } })
-      },
-    }
-  }
-
-  /** Gesto que cambia elementos: un solo paso en el historial, o ninguno si se cancela. */
-  function editing(move: (i: Input) => void, end?: (i: Input) => void): Gesture {
-    const before = editor().elements
-    const { selection } = editor()
-    const finish = () => {
-      setOverlay(NOTHING)
-      editor().set({ busy: false })
-    }
-    return {
-      move: (i) => {
-        if (!editor().busy) editor().set({ busy: true })
-        move(i)
-      },
-      end: (i) => {
-        end?.(i)
-        finish()
-        editor().commit(before)
-      },
-      cancel: () => {
-        editor().set({ elements: before, selection })
-        finish()
-      },
-    }
-  }
-
-  function createShape(start: Input): Gesture {
-    const { tool, style, elements, set } = editor()
-    const el = makeShape(tool as 'rect' | 'ellipse' | 'diamond', start.world, style)
-    let dragged = false
-    return editing((i) => {
-      if (!dragged && distance(i.screen, start.screen) < DRAG_START) return
-      dragged = true
-      const box = boxFrom(start.world, i.world)
-      if (i.shift) {
-        const side = Math.max(box.w, box.h)
-        if (i.world.x < start.world.x) box.x = start.world.x - side
-        if (i.world.y < start.world.y) box.y = start.world.y - side
-        box.w = box.h = side
-      }
-      set({ elements: [...elements, { ...el, ...box, w: Math.max(box.w, 8), h: Math.max(box.h, 8) }] })
-    }, () => {
-      if (!dragged) set({ elements: [...elements, el] })
-      set({ selection: [el.id], tool: 'select' })
-    })
-  }
-
-  function createLink(start: Input): Gesture {
-    const { tool, style, elements, set } = editor()
-    const pad = 8 / editor().view.zoom
-    const from = shapeAt(start.world, elements, pad)
-    const link: LinkElement = { ...makeLink(start.world, start.world, tool === 'arrow', style), startId: from?.id }
-    let current = link
-    let dragged = false
-    return editing((i) => {
-      if (!dragged && distance(i.screen, start.screen) < DRAG_START) return
-      dragged = true
-      const to = i.free ? undefined : shapeAt(i.world, elements, pad)
-      const end = i.shift && !to ? snapAngle(start.world, i.world) : i.world
-      current = { ...link, end, endId: to && to.id !== from?.id ? to.id : undefined }
-      set({ elements: [...elements, current] })
-      setOverlay({ ...NOTHING, target: current.endId ?? null })
-    }, () => {
-      if (dragged) set({ selection: [link.id], tool: 'select' })
-    })
-  }
-
-  function createDraw(start: Input): Gesture {
-    const { style, elements, set } = editor()
-    const el = makeDraw(start.world, style)
-    if (el.type !== 'draw') return {}
-    let points = el.points
-    set({ elements: [...elements, el] })
-    const g = editing((i) => {
-      if (distance(points[points.length - 1], i.world) < 2 / editor().view.zoom) return
-      points = [...points, i.world]
-      set({ elements: [...elements, { ...el, points }] })
-    })
-    return {
-      ...g,
-      end: () => {
-        setOverlay(NOTHING)
-        set({ busy: false })
-        editor().commit(elements)
-      },
-      cancel: () => set({ elements, busy: false }),
-    }
-  }
-
-  function erase(start: Input, tolerance: number): Gesture {
-    let last = start.world
-    const eraseAt = (p: Point) => {
-      const { elements, set } = editor()
-      const hit = topHit(p, elements.filter((e) => !e.locked), toMap(elements), tolerance)
-      if (hit) set({ elements: withoutElements(elements, new Set([hit.id])) })
-    }
-    const g = editing(({ world }) => {
-      const steps = Math.ceil(distance(last, world) / Math.max(tolerance, 1))
-      for (let n = 1; n <= steps; n++) {
-        eraseAt({ x: last.x + ((world.x - last.x) * n) / steps, y: last.y + ((world.y - last.y) * n) / steps })
-      }
-      last = world
-    })
-    eraseAt(start.world)
-    return g
-  }
-
-  /** Recuadro de selección. Sobre algo bloqueado, un clic lo elige y arrastrar selecciona como en el lienzo. */
-  function marquee(start: Input, onLocked?: string): Gesture {
-    const keep = start.shift ? editor().selection : []
-    let dragged = false
-    if (onLocked) {
-      const { selection, select } = editor()
-      select(!start.shift ? [onLocked]
-        : selection.includes(onLocked) ? selection.filter((id) => id !== onLocked) : [...selection, onLocked])
-    } else {
-      editor().set({ selection: keep })
-    }
-    return {
-      move: ({ world, screen }) => {
-        if (!dragged && distance(screen, start.screen) < DRAG_START) return
-        dragged = true
-        const box = boxFrom(start.world, world)
-        const { elements, select } = editor()
-        const map = toMap(elements)
-        const inside = elements.filter((e) => !e.locked && touches(e, box, map)).map((e) => e.id)
-        select([...new Set([...keep, ...inside])])
-        setOverlay({ ...NOTHING, marquee: box })
-      },
-      end: () => setOverlay(NOTHING),
-      cancel: () => setOverlay(NOTHING),
-    }
-  }
-
-  function drag(start: Input, hit: Element, copy: boolean): Gesture {
-    const { selection, select } = editor()
-    const already = selection.includes(hit.id)
-    if (start.shift) {
-      select(already ? selection.filter((id) => id !== hit.id) : [...selection, hit.id])
-      if (already) return {}
-    } else if (!already) {
-      select([hit.id])
-    }
-    let base = editor().elements
-    let ids = withContents(new Set(editor().selection), base)
-    for (const e of base) if (e.locked) ids.delete(e.id)
-    let moved = false
-    let box: Box | null = null
-    let others: Box[] = []
-    const { set } = editor()
-
-    const g = editing((i) => {
-      if (!moved) {
-        if (copy) {
-          const copies = cloneElements(pickElements(base, [...ids]), 0, 0)
-          base = [...base, ...copies]
-          ids = new Set(copies.map((c) => c.id))
-          set({ selection: [...ids] })
-        }
-        moved = true
-        box = boundsOfAll(base.filter((e) => ids.has(e.id) && e.type !== 'link'), toMap(base))
-        others = base.flatMap((e) => (e.type === 'shape' && !ids.has(e.id) ? [e] : []))
-      }
-      let dx = i.world.x - start.world.x
-      let dy = i.world.y - start.world.y
-      if (i.shift) {
-        if (Math.abs(dx) > Math.abs(dy)) dy = 0
-        else dx = 0
-      }
-      let guides: Guide[] = []
-      if (box && !i.free && !i.shift) {
-        const snap = snapBox({ ...box, x: box.x + dx, y: box.y + dy }, others, 6 / editor().view.zoom)
-        dx += snap.dx
-        dy += snap.dy
-        guides = snap.guides
-      }
-      set({ elements: growSchemas(base.map((e) => (ids.has(e.id) ? moveElement(e, dx, dy) : e))) })
-      setOverlay({ ...NOTHING, guides })
-    })
-    return {
-      ...g,
-      move: (i) => {
-        if (moved || distance(i.screen, start.screen) >= DRAG_START) g.move?.(i)
-      },
-      end: (i) => {
-        // Un clic sobre algo ya elegido entre varios lo deja solo.
-        if (!moved && already && !start.shift) {
-          // En una tabla ya elegida, el clic escribe en la celda.
-          if (isTable(hit) && selection.length === 1) editor().set({ cell: cellAt(start.world, hit) })
-          select([hit.id])
-        }
-        g.end?.(i)
-      },
-    }
-  }
-
-  function resize(handle: string): Gesture {
-    const { elements, selection, set } = editor()
-    const ids = new Set(elements.filter((e) => selection.includes(e.id) && !e.locked).map((e) => e.id))
-    const picked = elements.filter((e) => ids.has(e.id))
-    const from = boundsOfAll(picked, toMap(elements))
-    if (!from) return {}
-    const proportional = picked.some((e) => e.type === 'text')
-    return editing((i) => {
-      let x1 = from.x, y1 = from.y, x2 = from.x + from.w, y2 = from.y + from.h
-      const min = 10
-      if (handle.includes('w')) x1 = Math.min(i.world.x, x2 - min)
-      if (handle.includes('e')) x2 = Math.max(i.world.x, x1 + min)
-      if (handle.includes('n')) y1 = Math.min(i.world.y, y2 - min)
-      if (handle.includes('s')) y2 = Math.max(i.world.y, y1 + min)
-      if ((proportional || i.shift) && handle.length === 2 && from.w && from.h) {
-        const k = Math.max((x2 - x1) / from.w, (y2 - y1) / from.h)
-        if (handle.includes('w')) x1 = x2 - from.w * k
-        else x2 = x1 + from.w * k
-        if (handle.includes('n')) y1 = y2 - from.h * k
-        else y2 = y1 + from.h * k
-      }
-      const to = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 }
-      set({
-        elements: elements.map((e) => {
-          if (!ids.has(e.id)) return e
-          const next = scaleElement(e, from, to)
-          return next.type === 'shape' ? { ...next, h: heightForText(next) } : next
-        }),
-      })
-    })
-  }
-
-  /** Tira una relación desde una columna hasta otra. Con `old`, cambia de sitio una que ya existe. */
-  function connect(from: Field, old?: LinkElement): Gesture {
-    const { elements, set, selection } = editor()
-    const others = elements.filter((e) => e !== old)
-    const table = elements.find((e) => e.id === from.table)
-    let to: Field | undefined
-    const finish = () => {
-      setOverlay(NOTHING)
-      set({ busy: false })
-    }
-    return {
-      move: ({ world }) => {
-        const over = shapeAt(world, others.filter(isTable), 10 / editor().view.zoom)
-        const column = over && columnAt(world, over, 10 / editor().view.zoom)
-        const valid = column && !(over.id === from.table && column.id === from.column)
-        to = valid ? { table: over.id, column: column.id } : undefined
-        const line: LinkElement = {
-          ...makeLink(world, world, false, { ...editor().style, stroke: 'sun', strokeWidth: 2, rough: false }), rel: '-',
-          startId: from.table, startField: from.column, endId: to?.table, endField: to?.column,
-        }
-        set({ busy: true, elements: [...others, line] })
-        const row = over && rowHeight(over.fontSize)
-        setOverlay({ ...NOTHING, row: to ? { x: over!.x, y: rowY(over!, column!.id) - row! / 2, w: over!.w, h: row! } : null })
-      },
-      end: () => {
-        finish()
-        set({ elements, selection })
-        if (!to) return
-        const target = elements.find((e) => e.id === to!.table)
-        const made = relate(others, from, to)
-        if (!made) {
-          if (isTable(target) && isTable(table) && target.schemaId !== table.schemaId) {
-            set({ notice: 'Solo se pueden relacionar tablas del mismo recuadro.' })
-          }
-          return
-        }
-        set({ elements: made.elements, selection: [made.id] })
-        editor().commit(elements)
-      },
-      cancel: () => {
-        finish()
-        set({ elements, selection })
-      },
-    }
-  }
-
-  function moveEnd(link: LinkElement, end: 'start' | 'end'): Gesture {
-    const { elements } = editor()
-    const others = elements.filter((e) => e.id !== link.id)
-    const opposite = end === 'start' ? link.endId : link.startId
-    return editing((i) => {
-      const shape = i.free ? undefined : shapeAt(i.world, others, 8 / editor().view.zoom)
-      const id = shape && shape.id !== opposite ? shape.id : undefined
-      replace(end === 'start'
-        ? { ...link, start: i.world, startId: id }
-        : { ...link, end: i.world, endId: id })
-      setOverlay({ ...NOTHING, target: id ?? null })
-    })
-  }
-
   function begin(e: ReactPointerEvent, input: Input): Gesture | null {
     const { tool, elements, selection } = editor()
-    if (e.button === 1 || space.current || tool === 'hand') return pan(input.screen)
+    if (e.button === 1 || space.current || tool === 'hand') return pan(ui, input.screen)
     if (e.button !== 0) return null
     const tolerance = (e.pointerType === 'touch' ? 14 : 7) / editor().view.zoom
     switch (tool) {
-      case 'rect': case 'ellipse': case 'diamond': return createShape(input)
-      case 'arrow': case 'line': return createLink(input)
-      case 'pen': return createDraw(input)
-      case 'eraser': return erase(input, tolerance)
-      // Al soltar, para que el navegador no le quite el foco al texto nuevo.
+      case 'rect': case 'ellipse': case 'diamond': return createShape(ui, input)
+      case 'arrow': case 'line': return createLink(ui, input)
+      case 'pen': return createDraw(ui, input)
+      case 'eraser': return erase(ui, input, tolerance)
+      // On release, so the browser doesn't take focus away from the new text.
       case 'text': return { end: ({ world }) => editText(world) }
       case 'select': {
         const target = e.target as SVGElement
         const handle = target.dataset?.handle
-        if (handle) return resize(handle)
+        if (handle) return resize(ui, handle)
         const column = target.dataset?.column
-        if (column) return connect({ table: selection[0], column })
+        if (column) return connect(ui, { table: selection[0], column })
         const end = target.dataset?.end
         if (end === 'start' || end === 'end') {
           const link = elements.find((x) => x.id === selection[0])
           if (isRelation(link)) {
-            return connect(end === 'end' ? { table: link.startId!, column: link.startField! }
+            return connect(ui, end === 'end' ? { table: link.startId!, column: link.startField! }
               : { table: link.endId!, column: link.endField! }, link)
           }
-          if (link?.type === 'link') return moveEnd(link, end)
+          if (link?.type === 'link') return moveEnd(ui, link, end)
         }
         const hit = topHit(input.world, elements, toMap(elements), tolerance)
-        return hit && !hit.locked ? drag(input, hit, e.altKey) : marquee(input, hit?.id)
+        return hit && !hit.locked ? drag(ui, input, hit, e.altKey) : marquee(ui, input, hit?.id)
       }
     }
   }
@@ -457,7 +473,7 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
           pointers.current.set(e.pointerId, input.screen)
           if (pointers.current.size === 2) {
             gesture.current?.cancel?.()
-            gesture.current = pinch()
+            gesture.current = pinch(ui)
             return
           }
         }
@@ -474,7 +490,7 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
         const { tool, elements, view } = editor()
         if (tool === 'select' && e.pointerType === 'mouse') {
           const p = input.world
-          // Cuenta también la franja de abajo, donde sale el botón de añadir columna.
+          // Includes the strip below, where the add-column button appears.
           const table = elements.findLast((el) => isTable(el) && inBox(p, { ...el, h: el.h + 42 / view.zoom }))?.id
           const schema = elements.findLast((el) => isSchema(el) && inBox(p, el))?.id
           setHover((h) => (h.table === table && h.schema === schema ? h : { table, schema }))
@@ -497,12 +513,12 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
       },
       onContextMenu: (e: React.MouseEvent) => {
         e.preventDefault()
-        // En pantallas táctiles llega con el dedo aún apoyado.
+        // On touch screens this arrives with the finger still down.
         gesture.current?.cancel?.()
         gesture.current = null
         const { elements, selection, select, set, view } = editor()
         const p = toWorld({ x: e.clientX, y: e.clientY })
-        // Dentro de una base de datos, el clic derecho es para ella aunque no toque nada.
+        // Inside a database, a right-click belongs to it even if it hits nothing.
         const hit = topHit(p, elements, toMap(elements), 7 / view.zoom) ??
           elements.findLast((e) => isSchema(e) && inBox(p, e))
         set({ tool: 'select', menu: { x: e.clientX, y: e.clientY } })
@@ -516,7 +532,7 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
   }
 }
 
-/** Escribe en lo que haya en ese punto, o crea un texto si no hay nada. */
+/** Writes in whatever is at that point, or creates a text if there is nothing. */
 function editText(p: Point) {
   const { elements, view, startEditing, startTextAt } = editor()
   const hit = topHit(p, elements.filter((e) => e.type !== 'draw'), toMap(elements), 7 / view.zoom)
@@ -525,9 +541,3 @@ function editText(p: Point) {
   else startTextAt(p)
 }
 
-function snapAngle(from: Point, to: Point): Point {
-  const step = Math.PI / 12
-  const angle = Math.round(Math.atan2(to.y - from.y, to.x - from.x) / step) * step
-  const len = distance(from, to)
-  return { x: from.x + Math.cos(angle) * len, y: from.y + Math.sin(angle) * len }
-}

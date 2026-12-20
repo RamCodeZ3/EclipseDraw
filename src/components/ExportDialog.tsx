@@ -8,7 +8,7 @@ import { pickElements, useEditor } from '../store/editor.store'
 import Drawing from './Drawing'
 import { Dialog, Segmented } from './ui'
 
-/** Cuadros grises: la señal habitual de "aquí es transparente". */
+/** Gray checkerboard: the usual sign for "this is transparent". */
 const CHECKERS = 'repeating-conic-gradient(#8a8a91 0% 25%, #6c6c73 0% 50%) 0 0 / 20px 20px'
 
 export default function ExportDialog({ onClose }: { onClose: () => void }) {
@@ -34,56 +34,56 @@ export default function ExportDialog({ onClose }: { onClose: () => void }) {
       set({ notice: await task(svg.current) })
       onClose()
     } catch {
-      set({ notice: 'No se pudo crear la imagen. Prueba con una escala menor o con SVG.' })
+      set({ notice: 'Could not create the image. Try a smaller size or SVG.' })
       setWorking(false)
     }
   }
 
   const save = () => run(async (node) => {
     download(format === 'png' ? await pngBlob(node, scale) : await svgBlob(node), `${fileName()}.${format}`)
-    return 'Imagen descargada.'
+    return 'Image downloaded.'
   })
   const copy = () => run(async (node) => {
     await navigator.clipboard.write([clipboardImage(node, format, scale)])
-    return 'Imagen copiada. Ya puedes pegarla.'
+    return 'Image copied. You can paste it now.'
   })
 
   return (
-    <Dialog title="Exportar" onClose={onClose} wide>
+    <Dialog title="Export" onClose={onClose} wide>
       <div className="grid gap-5 md:grid-cols-[1fr_260px]">
         <div className="flex h-64 items-center justify-center overflow-hidden rounded-xl border border-line p-3 md:h-auto md:min-h-80"
           style={{ background: background ? CANVAS_COLOR[theme] : CHECKERS }}>
           <Drawing ref={svg} elements={elements} theme={theme} background={background} className="size-full max-h-96" />
         </div>
         <div className="flex flex-col gap-4">
-          <Segmented label="Fondo" value={background} onChange={(exportBackground) => set({ exportBackground })}
-            options={[{ value: true, label: 'Con fondo' }, { value: false, label: 'Sin fondo' }]} />
-          <Segmented label="Colores" value={theme} onChange={setTheme}
-            options={[{ value: 'eclipse', label: 'Oscuro' }, { value: 'dia', label: 'Claro' }]} />
-          {/* Siempre ocupa lo mismo: al cambiar opciones el diálogo no salta. */}
+          <Segmented label="Background" value={background} onChange={(exportBackground) => set({ exportBackground })}
+            options={[{ value: true, label: 'With background' }, { value: false, label: 'No background' }]} />
+          <Segmented label="Colors" value={theme} onChange={setTheme}
+            options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} />
+          {/* Always the same height, so the dialog doesn't jump when options change. */}
           <p className="-mt-1 min-h-10 text-sm leading-5 text-muted">
             {background
-              ? 'La imagen lleva el color del lienzo detrás.'
-              : theme === 'eclipse'
-                ? 'Trazos blancos: para ponerla sobre fondos oscuros.'
-                : 'Trazos negros: para ponerla sobre fondos claros.'}
+              ? 'The image includes the canvas color behind it.'
+              : theme === 'dark'
+                ? 'White strokes: best placed on dark backgrounds.'
+                : 'Black strokes: best placed on light backgrounds.'}
           </p>
-          <Segmented label="Formato" value={format} onChange={setFormat}
+          <Segmented label="Format" value={format} onChange={setFormat}
             options={[{ value: 'png', label: 'PNG' }, { value: 'svg', label: 'SVG' }]} />
-          <Segmented label="Tamaño" value={scale} onChange={setScale} disabled={format === 'svg'}
+          <Segmented label="Size" value={scale} onChange={setScale} disabled={format === 'svg'}
             options={[1, 2, 3].map((n) => ({ value: n, label: `${n}x` }))} />
           {selection.length > 0 && (
-            <Segmented label="Qué exportar" value={onlySelected} onChange={setOnlySelected}
-              options={[{ value: false, label: 'Todo' }, { value: true, label: 'Selección' }]} />
+            <Segmented label="What to export" value={onlySelected} onChange={setOnlySelected}
+              options={[{ value: false, label: 'Everything' }, { value: true, label: 'Selection' }]} />
           )}
           <div className="mt-auto flex gap-2 pt-1">
             <button type="button" disabled={working} onClick={save}
               className="flex h-11 flex-1 items-center justify-center gap-2 rounded-[10px] bg-sun px-4 font-semibold text-coal enabled:hover:opacity-85 disabled:opacity-50">
-              <Download size={18} aria-hidden /> Descargar
+              <Download size={18} aria-hidden /> Download
             </button>
             <button type="button" disabled={working} onClick={copy}
               className="flex h-11 items-center justify-center gap-2 rounded-[10px] bg-hover px-4 font-medium enabled:hover:bg-line disabled:opacity-50">
-              <Copy size={18} aria-hidden /> Copiar
+              <Copy size={18} aria-hidden /> Copy
             </button>
           </div>
         </div>

@@ -13,12 +13,12 @@ import ColorPicker from './ColorPicker'
 import { IconButton, panel, Segmented } from './ui'
 
 const ALIGN: { to: AlignTo; label: string; icon: LucideIcon }[] = [
-  { to: 'left', label: 'Alinear a la izquierda', icon: AlignStartVertical },
-  { to: 'centerX', label: 'Centrar en horizontal', icon: AlignCenterVertical },
-  { to: 'right', label: 'Alinear a la derecha', icon: AlignEndVertical },
-  { to: 'top', label: 'Alinear arriba', icon: AlignStartHorizontal },
-  { to: 'centerY', label: 'Centrar en vertical', icon: AlignCenterHorizontal },
-  { to: 'bottom', label: 'Alinear abajo', icon: AlignEndHorizontal },
+  { to: 'left', label: 'Align left', icon: AlignStartVertical },
+  { to: 'centerX', label: 'Center horizontally', icon: AlignCenterVertical },
+  { to: 'right', label: 'Align right', icon: AlignEndVertical },
+  { to: 'top', label: 'Align top', icon: AlignStartHorizontal },
+  { to: 'centerY', label: 'Center vertically', icon: AlignCenterHorizontal },
+  { to: 'bottom', label: 'Align bottom', icon: AlignEndHorizontal },
 ]
 
 const TOOL_TYPE: Partial<Record<Tool, Element['type']>> = {
@@ -58,9 +58,9 @@ function Swatches({ label, colors, value, onChange }: {
         ))}
         <button
           type="button"
-          aria-label={`${label}: ${picking ? 'cerrar selector' : 'otro color'}`}
+          aria-label={`${label}: ${picking ? 'close picker' : 'other color'}`}
           aria-expanded={picking}
-          title={picking ? 'Cerrar selector' : 'Otro color'}
+          title={picking ? 'Close picker' : 'Other color'}
           onClick={() => setPicking(!picking)}
           className={`flex size-7 items-center justify-center rounded-full border border-dashed border-muted ${unsaved ? ring : ''}`}
         >
@@ -119,12 +119,12 @@ export default function Properties() {
 
   if (locked) {
     return (
-      <aside aria-label="Propiedades"
+      <aside aria-label="Properties"
         className={`${panel} absolute top-[84px] right-4 flex w-60 flex-col gap-3 rounded-2xl p-4`}>
-        <p className="flex items-center gap-2"><Lock size={18} aria-hidden /> Bloqueado</p>
+        <p className="flex items-center gap-2"><Lock size={18} aria-hidden /> Locked</p>
         <button type="button" onClick={() => setLocked(false)}
           className="h-10 rounded-[10px] bg-hover font-medium hover:bg-line">
-          Desbloquear
+          Unlock
         </button>
       </aside>
     )
@@ -133,58 +133,58 @@ export default function Properties() {
   return (
     <div className="pointer-events-none absolute top-[84px] right-4 flex flex-col items-end gap-2">
       <div className={`${panel} pointer-events-auto rounded-2xl p-1 md:hidden`}>
-        <IconButton label={openOnPhone ? 'Cerrar estilo' : 'Abrir estilo'} aria-expanded={openOnPhone}
+        <IconButton label={openOnPhone ? 'Close style' : 'Open style'} aria-expanded={openOnPhone}
           active={openOnPhone} onClick={() => setOpenOnPhone(!openOnPhone)}>
           {openOnPhone ? <X size={20} /> : <Palette size={20} />}
         </IconButton>
       </div>
-      <aside aria-label="Propiedades"
+      <aside aria-label="Properties"
         className={`${panel} pointer-events-auto flex max-h-[calc(100dvh-180px)] w-60 scroll flex-col gap-4 rounded-2xl py-4 pr-1.5 pl-4
           ${openOnPhone ? '' : 'max-md:hidden'}`}>
         {schema && (
           <button type="button" onClick={() => editSchema(schema)}
-            className="h-10 shrink-0 rounded-[10px] bg-hover font-medium hover:bg-line">Editar con código</button>
+            className="h-10 shrink-0 rounded-[10px] bg-hover font-medium hover:bg-line">Edit as code</button>
         )}
         {types.has('shape') && !noFill && (
-          <Swatches label="Relleno" colors={FILLS} value={shape?.fill ?? style.fill}
+          <Swatches label="Fill" colors={FILLS} value={shape?.fill ?? style.fill}
             onChange={(fill) => applyStyle({ fill })} />
         )}
-        <Swatches label={noFill && !types.has('draw') || types.size === 1 && types.has('text') ? 'Color' : 'Borde'} colors={STROKES}
+        <Swatches label={noFill && !types.has('draw') || types.size === 1 && types.has('text') ? 'Color' : 'Border'} colors={STROKES}
           value={first?.stroke ?? style.stroke} onChange={(stroke) => applyStyle({ stroke })} />
         {(types.has('shape') || types.has('link') || types.has('draw')) && (
-          <Segmented label="Grosor" value={first?.strokeWidth ?? style.strokeWidth}
+          <Segmented label="Width" value={first?.strokeWidth ?? style.strokeWidth}
             options={[
-              { value: 1, label: 'Fino', content: bar(1) },
-              { value: 2, label: 'Medio', content: bar(3) },
-              { value: 4, label: 'Grueso', content: bar(6) },
+              { value: 1, label: 'Thin', content: bar(1) },
+              { value: 2, label: 'Medium', content: bar(3) },
+              { value: 4, label: 'Thick', content: bar(6) },
             ]}
             onChange={(strokeWidth) => applyStyle({ strokeWidth })} />
         )}
         {sketchable && (
-          <Segmented label="Trazo" value={(shape ?? link)?.rough ?? style.rough}
-            options={[{ value: false, label: 'Limpio' }, { value: true, label: 'A mano' }]}
+          <Segmented label="Stroke" value={(shape ?? link)?.rough ?? style.rough}
+            options={[{ value: false, label: 'Clean' }, { value: true, label: 'A mano' }]}
             onChange={(rough) => applyStyle({ rough })} />
         )}
         {relation && (
-          <Segmented label="Relación" value={relation.rel.replace(/\?/g, '').replace('<>', 'N').replace(/[<>]/, '1')}
+          <Segmented label="Relation" value={relation.rel.replace(/\?/g, '').replace('<>', 'N').replace(/[<>]/, '1')}
             options={[{ value: '-', label: '1 a 1' }, { value: '1', label: '1 a N' }, { value: 'N', label: 'N a N' }]}
             onChange={setRelation} />
         )}
         {types.has('link') && !picked.every(isRelation) && (
-          <Segmented label="Recorrido" value={link?.route ?? style.route}
+          <Segmented label="Path" value={link?.route ?? style.route}
             options={[
-              { value: 'elbow', label: 'Con codos', content: <CornerDownRight size={18} /> },
-              { value: 'straight', label: 'Recto', content: <MoveUpRight size={18} /> },
+              { value: 'elbow', label: 'Elbow', content: <CornerDownRight size={18} /> },
+              { value: 'straight', label: 'Straight', content: <MoveUpRight size={18} /> },
             ]}
             onChange={(route) => applyStyle({ route })} />
         )}
         {icon?.type === 'shape' && (
-          <Segmented label="Nombre del icono" value={!icon.bare}
-            options={[{ value: true, label: 'Con texto' }, { value: false, label: 'Sin texto' }]}
+          <Segmented label="Icon name" value={!icon.bare}
+            options={[{ value: true, label: 'With text' }, { value: false, label: 'No text' }]}
             onChange={(iconText) => applyStyle({ iconText })} />
         )}
         {(written || !picked.length) && !types.has('draw') && (
-          <Segmented label="Texto" value={written && 'fontSize' in written ? written.fontSize : style.fontSize}
+          <Segmented label="Text" value={written && 'fontSize' in written ? written.fontSize : style.fontSize}
             options={[
               { value: 14, label: 'S' }, { value: 18, label: 'M' }, { value: 26, label: 'L' }, { value: 38, label: 'XL' },
             ]}
@@ -192,7 +192,7 @@ export default function Properties() {
         )}
         {picked.filter((e) => e.type !== 'link').length > 1 && (
           <fieldset>
-            <legend className="mb-2 text-sm text-muted">Alinear</legend>
+            <legend className="mb-2 text-sm text-muted">Align</legend>
             <div className="-mx-1 flex justify-between">
               {ALIGN.map(({ to, label, icon: Icon }) => (
                 <IconButton key={to} label={label} className="!size-9" onClick={() => align(to)}><Icon size={18} /></IconButton>
@@ -202,16 +202,16 @@ export default function Properties() {
         )}
         {picked.length > 0 && (
           <fieldset>
-            <legend className="mb-2 text-sm text-muted">Acciones</legend>
+            <legend className="mb-2 text-sm text-muted">Actions</legend>
             <div className="-mx-1 flex flex-wrap">
-              <IconButton label="Enviar atrás" className="!size-10" onClick={() => reorder('back')}><SendToBack size={18} /></IconButton>
-              <IconButton label="Traer al frente" className="!size-10" onClick={() => reorder('front')}><BringToFront size={18} /></IconButton>
-              <IconButton label="Duplicar" className="!size-10" onClick={duplicate}><Copy size={18} /></IconButton>
+              <IconButton label="Send to back" className="!size-10" onClick={() => reorder('back')}><SendToBack size={18} /></IconButton>
+              <IconButton label="Bring to front" className="!size-10" onClick={() => reorder('front')}><BringToFront size={18} /></IconButton>
+              <IconButton label="Duplicate" className="!size-10" onClick={duplicate}><Copy size={18} /></IconButton>
               {picked.some((e) => e.groupId)
-                ? <IconButton label="Desagrupar" className="!size-10" onClick={ungroup}><Ungroup size={18} /></IconButton>
-                : picked.length > 1 && <IconButton label="Agrupar" className="!size-10" onClick={group}><Group size={18} /></IconButton>}
-              <IconButton label="Bloquear" className="!size-10" onClick={() => setLocked(true)}><Lock size={18} /></IconButton>
-              <IconButton label="Borrar" className="!size-10" onClick={() => remove()}><Trash2 size={18} /></IconButton>
+                ? <IconButton label="Ungroup" className="!size-10" onClick={ungroup}><Ungroup size={18} /></IconButton>
+                : picked.length > 1 && <IconButton label="Group" className="!size-10" onClick={group}><Group size={18} /></IconButton>}
+              <IconButton label="Lock" className="!size-10" onClick={() => setLocked(true)}><Lock size={18} /></IconButton>
+              <IconButton label="Delete" className="!size-10" onClick={() => remove()}><Trash2 size={18} /></IconButton>
             </div>
           </fieldset>
         )}

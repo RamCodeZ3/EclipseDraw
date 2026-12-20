@@ -11,9 +11,9 @@ export type Side = 'top' | 'right' | 'bottom' | 'left'
 export type Layer = 'front' | 'forward' | 'backward' | 'back'
 export type AlignTo = 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom'
 
-/** Espacio que ocupa a la izquierda el panel de base de datos. */
+/** Space the database panel takes on the left. */
 const SCHEMA_PANEL = 500
-const LOCKED_NOTICE = 'Está bloqueado. Desbloquéalo con clic derecho o desde el panel.'
+const LOCKED_NOTICE = 'This is locked. Unlock it with a right-click or from the panel.'
 const HISTORY_LIMIT = 100
 const MIN_ZOOM = 0.1
 const MAX_ZOOM = 5
@@ -25,35 +25,35 @@ type Data = {
   selection: string[]
   tool: Tool
   style: Style
-  /** Colores guardados por la persona, el más nuevo al final. */
+  /** Colors saved by the user, newest last. */
   myColors: string[]
   view: View
   theme: ThemeName
   libraryOpen: boolean
   editingId: string | null
-  /** true mientras se dibuja o arrastra: los paneles se apagan. */
+  /** true while drawing or dragging: panels dim. */
   busy: boolean
   past: Element[][]
   future: Element[][]
   viewport: { w: number; h: number }
-  /** Dónde está abierto el menú de clic derecho. */
+  /** Where the right-click menu is open. */
   menu: Point | null
-  /** Base de datos cuyo código está abierto en el panel. */
+  /** Database whose code is open in the panel. */
   schemaEditor: string | null
-  /** Celda de una tabla en la que se está escribiendo. */
+  /** Table cell being written in. */
   cell: TableCell | null
-  /** Última elección de "con fondo" al exportar; también vale para copiar. */
+  /** Last "with background" choice when exporting; also used for copying. */
   exportBackground: boolean
-  /** Aviso breve al pie de la pantalla. */
+  /** Short notice shown on screen. */
   notice: string | null
 }
 
 type Actions = {
   set: (patch: Partial<Data>) => void
   setTool: (tool: Tool) => void
-  /** Cambia los elementos como un paso que se puede deshacer. */
+  /** Changes the elements as one undoable step. */
   change: (update: (elements: Element[]) => Element[], selection?: string[]) => void
-  /** Cierra un gesto: guarda en el historial el estado que había antes. */
+  /** Closes a gesture: stores the state before it in history. */
   commit: (before: Element[]) => void
   undo: () => void
   redo: () => void
@@ -65,11 +65,11 @@ type Actions = {
   nudge: (dx: number, dy: number) => void
   reorder: (to: Layer) => void
   setLocked: (locked: boolean) => void
-  /** Empieza a escribir en un elemento, si se puede. */
+  /** Starts writing in an element, if possible. */
   startEditing: (id: string) => void
-  /** Abre el código de la base de datos a la que pertenece ese elemento. */
+  /** Opens the code of the database that element belongs to. */
   editSchema: (id: string) => void
-  /** Encuadra una base de datos si no se ve entera. */
+  /** Frames a database if it isn't fully visible. */
   showSchema: (id: string) => void
   group: () => void
   ungroup: () => void
@@ -87,7 +87,7 @@ type Actions = {
 
 export type EditorState = Data & Actions
 
-/** Añade a los ids el resto de los grupos a los que pertenecen. */
+/** Adds to the ids the rest of the groups they belong to. */
 export function withGroups(ids: string[], elements: Element[]): string[] {
   const picked = new Set(ids)
   const groups = new Set(elements.filter((e) => picked.has(e.id) && e.groupId).map((e) => e.groupId))
@@ -95,11 +95,11 @@ export function withGroups(ids: string[], elements: Element[]): string[] {
   return elements.filter((e) => picked.has(e.id) || (e.groupId && groups.has(e.groupId))).map((e) => e.id)
 }
 
-/** Quita los elementos y deja sueltas, donde estaban, las flechas que los usaban. */
+/** Removes the elements and leaves the arrows that used them loose, where they were. */
 export function withoutElements(elements: Element[], ids: Set<string>): Element[] {
   const map = toMap(elements)
   return elements.filter((e) => !ids.has(e.id) &&
-    // Una relación sin una de sus tablas no es nada.
+    // A relation missing one of its tables is nothing.
     !(e.type === 'link' && e.rel && (ids.has(e.startId!) || ids.has(e.endId!)))).map((e) => {
     if (e.type !== 'link') return e
     const loseStart = !!e.startId && ids.has(e.startId)
@@ -114,13 +114,13 @@ export function withoutElements(elements: Element[], ids: Set<string>): Element[
   })
 }
 
-/** Solo los elementos pedidos; las flechas que pierden su forma quedan donde se ven. */
+/** Only the requested elements; arrows that lose their shape stay where they are seen. */
 export function pickElements(elements: Element[], ids: string[]): Element[] {
   const wanted = withMembers(ids, elements)
   return withoutElements(elements, new Set(elements.filter((e) => !wanted.has(e.id)).map((e) => e.id)))
 }
 
-/** El hueco libre más cercano a la forma. Las zonas y pantallas no estorban: se puede poner algo dentro. */
+/** The free spot closest to the shape. Zones and screens don't get in the way: things can go inside. */
 function freeSpot(el: ShapeElement, elements: Element[]): Point {
   const taken = elements.flatMap((e) =>
     e.type === 'text' || (e.type === 'shape' && (isSchema(el) || !CONTAINERS.has(e.kind))) ? [e] : [])
@@ -134,7 +134,7 @@ function freeSpot(el: ShapeElement, elements: Element[]): Point {
         }
       }
     }
-    // Primero a la derecha, que es como se lee un diagrama.
+    // To the right first, the way a diagram is read.
     spots.sort((a, b) => Math.abs(a.y - el.y) - Math.abs(b.y - el.y) || b.x - a.x)
     const free = spots.find((p) => !taken.some((t) => intersects(t, { ...p, w: el.w, h: el.h })))
     if (free) return free
@@ -176,13 +176,13 @@ export const useEditor = create<EditorState>((set, get) => {
     return elements.filter((e) => ids.has(e.id))
   }
 
-  /** Vista que encuadra una caja en el espacio que dejan los paneles. */
+  /** View that fits a box in the space left by the panels. */
   const viewFor = (box: Box): View => {
     const s = get()
-    // Margen para que ningún panel tape el dibujo.
+    // Margin so no panel covers the drawing.
     const wide = s.viewport.w >= 1024
     const designing = s.schemaEditor !== null
-    // En el teléfono el panel de base de datos ocupa la mitad de abajo.
+    // On phones the database panel takes the bottom half.
     const bottom = designing && s.viewport.w < 768 ? s.viewport.h / 2 - 60 : 0
     const left = designing && s.viewport.w >= 768 ? SCHEMA_PANEL : !wide ? 32 : s.libraryOpen ? 332 : 100
     const right = wide ? 270 : 32
@@ -196,7 +196,7 @@ export const useEditor = create<EditorState>((set, get) => {
     return { zoom, x: (s.viewport.w + left - right) / 2 - c.x * zoom, y: (s.viewport.h - bottom) / 2 - c.y * zoom }
   }
 
-  /** De esos ids, los que no están bloqueados. Avisa si lo están todos. */
+  /** Of those ids, the ones that are not locked. Warns if all of them are. */
   const unlocked = (ids: Iterable<string>): Set<string> => {
     const asked = new Set(ids)
     const free = get().elements.filter((e) => asked.has(e.id) && !e.locked).map((e) => e.id)
@@ -205,14 +205,14 @@ export const useEditor = create<EditorState>((set, get) => {
   }
 
   return {
-    name: 'Sin título',
+    name: 'Untitled',
     elements: [],
     selection: [],
     tool: 'select',
     style: DEFAULT_STYLE,
     myColors: [],
     view: { x: 0, y: 0, zoom: 1 },
-    theme: 'eclipse',
+    theme: 'dark',
     libraryOpen: false,
     editingId: null,
     busy: false,
@@ -288,7 +288,7 @@ export const useEditor = create<EditorState>((set, get) => {
         return
       }
       if (!unlocked([id]).size) return
-      // Para escribir en un icono sin texto, primero se le devuelve.
+      // To write in an icon without text, its text is restored first.
       if (el.type === 'shape' && el.bare) get().change((els) => els.map((e) => (e === el ? withIconText(el, true) : e)))
       set({ editingId: id, selection: [id], tool: 'select' })
     },
@@ -315,7 +315,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!ids.size) return
       get().change((els) => {
         if (to === 'forward' || to === 'backward') {
-          // Cada uno salta al primer vecino que no se mueve con él.
+          // Each one jumps over the first neighbor that isn't moving with it.
           const list = to === 'forward' ? [...els].reverse() : [...els]
           for (let i = 1; i < list.length; i++) {
             if (ids.has(list[i].id) && !ids.has(list[i - 1].id)) [list[i - 1], list[i]] = [list[i], list[i - 1]]
@@ -371,10 +371,10 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!at) Object.assign(el, freeSpot(el, elements))
       if (kind === 'schema') {
         get().change((els) => [...els, ...sampleSchema(el)], [el.id])
-        set({ tool: 'select', notice: 'Haz clic en un nombre o un tipo para cambiarlo. Con clic derecho lo editas con código.' })
+        set({ tool: 'select', notice: 'Click a name or a type to change it. Right-click to edit as code.' })
         return
       }
-      // Las zonas van detrás: rodean, no tapan.
+      // Zones go behind: they surround, they don't cover.
       get().change((els) => (kind === 'zone' ? [el, ...els] : [...els, el]), [el.id])
       set({ tool: 'select' })
     },
@@ -410,7 +410,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const { style, elements } = get()
       const size = textSize('', style.fontSize)
       const el = makeText('', { x: p.x, y: p.y - size.h / 2 }, size, style)
-      // Aún no es un paso del historial: si queda vacío, no pasó nada.
+      // Not a history step yet: if it stays empty, nothing happened.
       set({ elements: [...elements, el], selection: [el.id], editingId: el.id, tool: 'select' })
     },
     setText: (id, text) => {
@@ -431,7 +431,7 @@ export const useEditor = create<EditorState>((set, get) => {
     },
 
     load: (name, elements) => {
-      // Deshacer devuelve el dibujo que había antes de abrir este.
+      // Undo brings back the drawing that was there before opening this one.
       get().change(() => elements, [])
       set({ name, editingId: null, tool: 'select' })
       get().fit()

@@ -15,7 +15,7 @@
   color-scheme: light;
 }
 
-:root[data-theme="eclipse"] {
+:root[data-theme="dark"] {
   --canvas: #1e1e21;
   --grid: rgb(255 255 255 / 0.03);
   --panel: #29292d;
@@ -73,7 +73,7 @@ button:not(:disabled) {
   }
 }
 
-/* Scroll propio: fino, redondeado y con su hueco reservado para que nada se mueva. */
+/* Custom scrollbar: thin, rounded, with its space reserved so nothing shifts. */
 .scroll {
   overflow: hidden auto;
   overscroll-behavior: contain;

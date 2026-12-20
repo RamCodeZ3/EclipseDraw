@@ -1,26 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import type { Element } from '../types'
-import { parse, signature, write } from '../lib/dbml'
+import { parseDbml, signature, writeDbml } from '../lib/dbml'
 import { applyModel, isSchema, isTable, tablesOf, tidySchemas, toModel } from '../lib/schema'
 import { useEditor } from '../store/editor.store'
 import CodeEditor from './CodeEditor'
 import { IconButton, panel } from './ui'
 
-/** Panel con el código de una base de datos. */
+/** Panel with the code of a database. */
 export default function SchemaPanel() {
   const id = useEditor((s) => s.schemaEditor)
   const exists = useEditor((s) => s.elements.some((e) => e.id === id))
   return id && exists ? <Panel key={id} id={id} /> : null
 }
 
-/** El código guardado si aún dice lo mismo que el lienzo (conserva comentarios); si no, uno nuevo. */
+/** The saved code if it still matches the canvas (keeps comments); otherwise, freshly written code. */
 function codeFor(elements: Element[], id: string): string {
   const frame = elements.find((e) => e.id === id)
   const model = toModel(elements, id)
   const saved = isSchema(frame) ? frame.code : undefined
-  const parsed = saved ? parse(saved).model : undefined
-  return saved && parsed && signature(parsed) === signature(model) ? saved : write(model)
+  const parsed = saved ? parseDbml(saved).model : undefined
+  return saved && parsed && signature(parsed) === signature(model) ? saved : writeDbml(model)
 }
 
 const IDLE = 900
@@ -32,15 +32,15 @@ function Panel({ id }: { id: string }) {
   const [text, setText] = useState(() => codeFor(elements, id))
   const canvas = useMemo(() => signature(toModel(elements, id)), [elements, id])
   const [seen, setSeen] = useState(canvas)
-  const result = useMemo(() => parse(text), [text])
+  const result = useMemo(() => parseDbml(text), [text])
 
-  // Algo cambió en el lienzo, no aquí: el código se pone al día.
+  // Something changed on the canvas, not here: bring the code up to date.
   if (seen !== canvas) {
     setSeen(canvas)
     if (!result.model || signature(result.model) !== canvas) setText(codeFor(elements, id))
   }
 
-  // Mientras se escribe se ve al momento; en el historial queda un paso por pausa.
+  // Typing shows on the canvas right away; history gets one step per pause.
   const before = useRef<Element[] | null>(null)
   const timer = useRef<number | undefined>(undefined)
   const flush = () => {
@@ -59,7 +59,7 @@ function Panel({ id }: { id: string }) {
 
   const onType = (next: string) => {
     setText(next)
-    const { model } = parse(next)
+    const { model } = parseDbml(next)
     if (!model) return
     const now = useEditor.getState().elements
     const applied = tidySchemas(applyModel(now, id, model, next))
@@ -72,7 +72,7 @@ function Panel({ id }: { id: string }) {
   }
 
   const close = () => {
-    if (result.error) set({ notice: 'El código tenía un error: queda la última versión correcta.' })
+    if (result.error) set({ notice: 'The code had an error, so the last valid version was kept.' })
     set({ schemaEditor: null })
   }
 
@@ -81,18 +81,18 @@ function Panel({ id }: { id: string }) {
     /^\s*table\s/i.test(l) && l.replace(/"/g, '').toLowerCase().split(/[\s{[]+/).includes(table.text.toLowerCase())) + 1 : 0
 
   return (
-    <section aria-label="Base de datos"
+    <section aria-label="Database"
       className={`${panel} absolute top-[84px] bottom-[88px] left-4 flex w-[460px] flex-col gap-3 rounded-2xl p-3.5
         max-md:top-auto max-md:right-4 max-md:h-[46dvh] max-md:w-auto`}>
       <div className="flex items-center justify-between">
-        <h2 className="pl-1 font-medium">Código de la base de datos</h2>
-        <IconButton label="Cerrar código" className="!size-10" onClick={close}><X size={20} /></IconButton>
+        <h2 className="pl-1 font-medium">Database code</h2>
+        <IconButton label="Close code" className="!size-10" onClick={close}><X size={20} /></IconButton>
       </div>
           <CodeEditor value={text} errorLine={result.error?.line} reveal={line || undefined} onChange={onType} onBlur={flush} />
           <p role="status" className={`min-h-10 text-sm leading-5 ${result.error ? 'text-danger' : 'text-muted'}`}>
             {result.error
-              ? `Línea ${result.error.line}: ${result.error.message}`
-              : `${tablesOf(elements, id).length} tablas. Es DBML, el mismo lenguaje de dbdiagram.io: puedes pegar aquí tu código.`}
+              ? `Line ${result.error.line}: ${result.error.message}`
+              : `${tablesOf(elements, id).length} tables. This is DBML, the language used by dbdiagram.io: you can paste your own code here.`}
           </p>
     </section>
   )

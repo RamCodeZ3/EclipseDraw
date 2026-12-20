@@ -35,11 +35,11 @@ export default function Header({ openDialog }: { openDialog: (d: DialogName) => 
   }, [menu])
 
   const items: { label: string; icon: LucideIcon; run: () => void; keys?: string; disabled?: boolean }[] = [
-    { label: 'Abrir archivo', icon: FolderOpen, run: () => void pickFile(), keys: 'Ctrl O' },
-    { label: 'Guardar archivo', icon: Save, run: () => void saveFile(), keys: 'Ctrl S', disabled: empty },
-    { label: 'Guardar como', icon: SaveAll, run: () => void saveFile(true), keys: 'Ctrl Mayús S', disabled: empty },
-    { label: 'Atajos de teclado', icon: Keyboard, run: () => openDialog('help'), keys: '?' },
-    { label: 'Vaciar lienzo', icon: Trash2, run: clearCanvas, disabled: empty },
+    { label: 'Open file', icon: FolderOpen, run: () => void pickFile(), keys: 'Ctrl O' },
+    { label: 'Save file', icon: Save, run: () => void saveFile(), keys: 'Ctrl S', disabled: empty },
+    { label: 'Save as', icon: SaveAll, run: () => void saveFile(true), keys: 'Ctrl Shift S', disabled: empty },
+    { label: 'Keyboard shortcuts', icon: Keyboard, run: () => openDialog('help'), keys: '?' },
+    { label: 'Clear canvas', icon: Trash2, run: clearCanvas, disabled: empty },
   ]
 
   return (
@@ -47,16 +47,16 @@ export default function Header({ openDialog }: { openDialog: (d: DialogName) => 
       <header className={`${panel} absolute top-4 left-4 flex h-14 max-w-[calc(100vw-152px)] items-center gap-2 rounded-2xl pr-1.5 pl-3`}>
         <Logo size={34} />
         <input
-          aria-label="Nombre del dibujo"
+          aria-label="Drawing name"
           value={name}
           maxLength={120}
           onChange={(e) => set({ name: e.target.value })}
-          onBlur={() => !name.trim() && set({ name: 'Sin título' })}
+          onBlur={() => !name.trim() && set({ name: 'Untitled' })}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           className="field-sizing-content h-9 max-w-72 min-w-16 truncate rounded-lg bg-transparent px-2 text-[17px] font-semibold outline-none hover:bg-hover focus:bg-hover"
         />
         <div ref={menuRef}>
-          <IconButton label="Menú" aria-expanded={menu} onClick={() => setMenu(!menu)}><Menu size={20} /></IconButton>
+          <IconButton label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><Menu size={20} /></IconButton>
           {menu && (
             <div className={`${panel} absolute top-full left-0 z-10 mt-2 flex w-72 flex-col rounded-2xl p-1.5`}>
               {items.map(({ label, icon: Icon, run, keys, disabled }) => (
@@ -77,24 +77,24 @@ export default function Header({ openDialog }: { openDialog: (d: DialogName) => 
       </header>
       <div className={`${panel} absolute top-4 right-4 flex h-14 items-center gap-1 rounded-2xl px-1.5`}>
         {document.fullscreenEnabled && (
-          <IconButton label={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'} className="max-md:hidden"
+          <IconButton label={fullscreen ? 'Exit full screen' : 'Full screen'} className="max-md:hidden"
             onClick={() => void toggleFullscreen()}>
             {fullscreen ? <Minimize size={20} /> : <Maximize size={20} />}
           </IconButton>
         )}
-        <IconButton label={theme === 'eclipse' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-          onClick={() => set({ theme: theme === 'eclipse' ? 'dia' : 'eclipse' })}>
-          {/* La luna se corre y destapa el sol. */}
+        <IconButton label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          onClick={() => set({ theme: theme === 'dark' ? 'light' : 'dark' })}>
+          {/* The moon slides away and uncovers the sun. */}
           <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden className="overflow-hidden rounded-full">
             <circle cx="13" cy="13" r="10" className="fill-sun" />
             <circle cx="13" cy="13" r="9.5" className="fill-panel transition-transform duration-500"
-              style={{ transform: theme === 'eclipse' ? 'translate(4px, -2px)' : 'translate(24px, -14px)' }} />
+              style={{ transform: theme === 'dark' ? 'translate(4px, -2px)' : 'translate(24px, -14px)' }} />
           </svg>
         </IconButton>
-        <button type="button" disabled={empty} onClick={() => openDialog('export')} aria-label="Exportar"
+        <button type="button" disabled={empty} onClick={() => openDialog('export')} aria-label="Export"
           className="flex h-11 items-center gap-2 rounded-[10px] bg-sun px-4 font-semibold text-coal transition-opacity enabled:hover:opacity-85 disabled:opacity-35 max-md:px-3">
           <Download size={18} aria-hidden />
-          <span className="max-md:hidden">Exportar</span>
+          <span className="max-md:hidden">Export</span>
         </button>
       </div>
     </>

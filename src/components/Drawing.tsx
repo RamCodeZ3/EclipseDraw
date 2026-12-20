@@ -6,7 +6,7 @@ import Scene from './Scene'
 
 const MARGIN = 32
 
-/** El dibujo como imagen: recortado a su contenido, con o sin fondo. */
+/** The drawing as an image: cropped to its content, with or without background. */
 export default function Drawing({ elements, theme, background, className, ref }: {
   elements: Element[]
   theme: ThemeName
@@ -20,7 +20,7 @@ export default function Drawing({ elements, theme, background, className, ref }:
   const w = Math.ceil(box.w + MARGIN * 2)
   const h = Math.ceil(box.h + MARGIN * 2)
   return (
-    <svg ref={ref} viewBox={`${x} ${y} ${w} ${h}`} className={className} role="img" aria-label="Vista previa">
+    <svg ref={ref} viewBox={`${x} ${y} ${w} ${h}`} className={className} role="img" aria-label="Preview">
       {background && <rect x={x} y={y} width={w} height={h} fill={CANVAS_COLOR[theme]} />}
       <Scene elements={elements} theme={theme} />
     </svg>

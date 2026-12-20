@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
-import { parse, signature, write } from './dbml'
+import { parseDbml, signature, writeDbml } from './dbml'
 
-/** Adaptado del ejemplo de dbdiagram.io. */
+/** Adapted from the dbdiagram.io example. */
 const SAMPLE = `// Use DBML to define your database structure
 // Docs: https://dbml.dbdiagram.io/docs
 
@@ -42,12 +42,12 @@ Records users(id, username, role) {
 `
 
 const model = (code: string) => {
-  const r = parse(code)
+  const r = parseDbml(code)
   if (r.error) throw new Error(`${r.error.line}: ${r.error.message}`)
   return r.model
 }
 
-it('lee el ejemplo de dbdiagram', () => {
+it('reads the dbdiagram example', () => {
   const m = model(SAMPLE)
   expect(m.tables.map((t) => [t.name, t.columns.length])).toEqual([['follows', 3], ['users', 4], ['posts', 5]])
   expect(m.tables[2].color).toBe('#3498db')
@@ -58,43 +58,43 @@ it('lee el ejemplo de dbdiagram', () => {
   expect(m.extras).toContain("'Alice'")
 })
 
-it('escribir y volver a leer no pierde nada', () => {
+it('loses nothing when written and read back', () => {
   const m = model(SAMPLE)
-  const code = write(m)
+  const code = writeDbml(m)
   expect(signature(model(code))).toBe(signature(m))
-  expect(write(model(code))).toBe(code)
+  expect(writeDbml(model(code))).toBe(code)
 })
 
-it('acepta relaciones dentro de la columna, comillas y tipos raros', () => {
-  const m = model(`Table "mis pedidos" { id int [pk]\n tags text[]\n n "double precision"\n cliente int [ref: > ventas.clientes.id, not null] }
-Table ventas.clientes { id int [pk] }`)
-  expect(m.refs).toMatchObject([{ from: ['mis pedidos', 'cliente'], to: ['ventas.clientes', 'id'], rel: '>' }])
+it('accepts inline relations, quotes and unusual types', () => {
+  const m = model(`Table "my orders" { id int [pk]\n tags text[]\n n "double precision"\n customer int [ref: > sales.customers.id, not null] }
+Table sales.customers { id int [pk] }`)
+  expect(m.refs).toMatchObject([{ from: ['my orders', 'customer'], to: ['sales.customers', 'id'], rel: '>' }])
   expect(m.tables[0].columns.map((c) => c.type)).toEqual(['int', 'text[]', 'double precision', 'int'])
-  expect(signature(model(write(m)))).toBe(signature(m))
+  expect(signature(model(writeDbml(m)))).toBe(signature(m))
 })
 
-it('conserva las relaciones de varias columnas aunque no las dibuje', () => {
+it('keeps multi-column relations even though they are not drawn', () => {
   const m = model('Table a { x int\n y int }\nTable b { x int\n y int }\nRef: a.(x, y) > b.(x, y)')
   expect(m.refs).toEqual([])
   expect(m.extras).toBe('Ref: a.(x, y) > b.(x, y)')
 })
 
 it.each([
-  ['Table a {\n  id\n}', 2, 'Falta el tipo'],
-  ['Table a {\n  id int', 1, 'Falta }'],
-  ['Table a { id int }\n\nRef: a.id > b.id', 3, 'No hay ninguna tabla «b»'],
-  ['Table a { id int }\nRef: a.id > a.nada', 2, 'no tiene la columna'],
-  ['Table a { id int }\nTable A { id int }', 2, 'dos tablas'],
-  ['Table a {\n id int\n id int\n}', 3, 'dos veces'],
-  ['Tabla a { id int }', 1, 'No entiendo «Tabla»'],
-  ["Table a {\n id int [note: 'x]\n}", 2, 'comillas'],
-  ['Table a { id int }\nRef: a.id > a.id', 2, 'sí misma'],
-])('explica el error de %j', (code, line, message) => {
-  const { error } = parse(code)
+  ['Table a {\n  id\n}', 2, 'Missing type'],
+  ['Table a {\n  id int', 1, 'Missing }'],
+  ['Table a { id int }\n\nRef: a.id > b.id', 3, 'There is no table "b"'],
+  ['Table a { id int }\nRef: a.id > a.missing', 2, 'has no column'],
+  ['Table a { id int }\nTable A { id int }', 2, 'two tables'],
+  ['Table a {\n id int\n id int\n}', 3, 'twice'],
+  ['Tables a { id int }', 1, 'Unexpected "Tables"'],
+  ["Table a {\n id int [note: 'x]\n}", 2, 'quote'],
+  ['Table a { id int }\nRef: a.id > a.id', 2, 'itself'],
+])('explains the error in %j', (code, line, message) => {
+  const { error } = parseDbml(code)
   expect(error?.line).toBe(line)
   expect(error?.message).toContain(message)
 })
 
-it('nunca se queda colgado ni revienta a medio escribir', () => {
-  for (let i = 0; i <= SAMPLE.length; i++) expect(() => parse(SAMPLE.slice(0, i))).not.toThrow()
+it('never hangs or crashes on half-written code', () => {
+  for (let i = 0; i <= SAMPLE.length; i++) expect(() => parseDbml(SAMPLE.slice(0, i))).not.toThrow()
 })

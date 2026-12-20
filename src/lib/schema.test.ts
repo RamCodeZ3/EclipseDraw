@@ -1,7 +1,7 @@
 import { beforeEach, expect, it } from 'vitest'
 import type { ShapeElement } from '../types'
 import { useEditor } from '../store/editor.store'
-import { parse, write } from './dbml'
+import { parseDbml, writeDbml } from './dbml'
 import { cleanElements } from './file'
 import { contains, intersects, linkPoints, toMap } from './geometry'
 import { addTable, applyModel, isRelation, isSchema, isTable, relate, tablesOf, toModel } from './schema'
@@ -11,7 +11,7 @@ const frame = () => s().elements.find(isSchema)!
 const tables = () => tablesOf(s().elements, frame().id)
 const links = () => s().elements.filter(isRelation)
 const code = (text: string) => {
-  const { model } = parse(text)
+  const { model } = parseDbml(text)
   s().change((els) => applyModel(els, frame().id, model!, text))
 }
 
@@ -22,27 +22,27 @@ beforeEach(() => {
 
 const TWO = 'Table users { id int [pk]\n name varchar }\nTable posts { id int [pk]\n user_id int }\nRef: posts.user_id > users.id'
 
-it('nace con dos tablas de muestra dentro y se deshace en un paso', () => {
-  expect(tables().map((t) => t.text)).toEqual(['tabla_1', 'tabla_2'])
+it('starts with two sample tables inside and is undone in one step', () => {
+  expect(tables().map((t) => t.text)).toEqual(['table_1', 'table_2'])
   for (const t of tables()) expect(contains(frame(), t)).toBe(true)
   expect(intersects(tables()[0], tables()[1])).toBe(false)
   s().undo()
   expect(s().elements).toEqual([])
 })
 
-it('el código cambia las tablas sin perder su sitio ni su identidad', () => {
+it('code changes tables without losing their position or identity', () => {
   const [a, b] = tables()
   code(TWO)
   expect(tables().map((t) => [t.id, t.text, t.x, t.y])).toEqual([[a.id, 'users', a.x, a.y], [b.id, 'posts', b.x, b.y]])
   expect(links()).toHaveLength(1)
   const rel = links()[0].id
-  // Cambiar un nombre en todas partes es la misma tabla y la misma relación.
+  // Renaming everywhere is still the same table and the same relation.
   code(TWO.replaceAll('users', 'people'))
   expect(tables()[0]).toMatchObject({ id: a.id, text: 'people' })
   expect(links()[0].id).toBe(rel)
 })
 
-it('las tablas nuevas caben dentro y no se tapan', () => {
+it('new tables fit inside and don\'t overlap', () => {
   code(Array.from({ length: 9 }, (_, i) => `Table t${i} { id int [pk]\n b text\n c text }`).join('\n'))
   expect(tables()).toHaveLength(9)
   for (const a of tables()) {
@@ -51,21 +51,21 @@ it('las tablas nuevas caben dentro y no se tapan', () => {
   }
 })
 
-it('lo hecho con el ratón sale en el código, y al revés', () => {
+it('canvas edits show up in the code, and the other way around', () => {
   const made = addTable(s().elements, frame().id)
   s().change(() => made.elements)
   const [a, b] = tables()
   const joined = relate(s().elements, { table: a.id, column: a.columns![0].id }, { table: b.id, column: b.columns![0].id }, '<')!
   s().change(() => joined.elements)
-  const text = write(toModel(s().elements, frame().id))
-  expect(text).toContain('Table tabla_3 {')
-  expect(text).toContain('Ref: tabla_1.id < tabla_2.id')
+  const text = writeDbml(toModel(s().elements, frame().id))
+  expect(text).toContain('Table table_3 {')
+  expect(text).toContain('Ref: table_1.id < table_2.id')
   const now = s().elements
-  expect(applyModel(now.map((e) => (isSchema(e) ? { ...e, code: text } : e)), frame().id, parse(text).model!, text)).toEqual(
+  expect(applyModel(now.map((e) => (isSchema(e) ? { ...e, code: text } : e)), frame().id, parseDbml(text).model!, text)).toEqual(
     now.map((e) => (isSchema(e) ? { ...e, code: text } : e)))
 })
 
-it('quitar una tabla quita sus relaciones; quitar el recuadro, todo', () => {
+it('removing a table removes its relations; removing the frame, everything', () => {
   code(TWO)
   s().remove([tables()[0].id])
   expect(links()).toEqual([])
@@ -74,7 +74,7 @@ it('quitar una tabla quita sus relaciones; quitar el recuadro, todo', () => {
   expect(s().elements).toEqual([])
 })
 
-it('mover una tabla estira el recuadro y mover el recuadro las lleva', () => {
+it('moving a table stretches the frame, and moving the frame takes the tables along', () => {
   s().select([tables()[1].id])
   s().nudge(500, 300)
   expect(contains(frame(), tables()[1])).toBe(true)
@@ -84,7 +84,7 @@ it('mover una tabla estira el recuadro y mover el recuadro las lleva', () => {
   expect(tables().map((t) => t.x)).toEqual(before.map((x) => x + 50))
 })
 
-it('duplicar el recuadro copia una base de datos independiente', () => {
+it('duplicating the frame copies an independent database', () => {
   code(TWO)
   s().select([frame().id])
   s().duplicate()
@@ -94,29 +94,29 @@ it('duplicar el recuadro copia una base de datos independiente', () => {
   expect(links()).toHaveLength(2)
 })
 
-it('una tabla duplicada se queda en su recuadro con otro nombre; una suelta estrena recuadro', () => {
+it('a duplicated table stays in its frame under another name; a loose one gets a new frame', () => {
   s().select([tables()[0].id])
   s().duplicate()
-  expect(tables().map((t) => t.text)).toEqual(['tabla_1', 'tabla_2', 'tabla_3'])
+  expect(tables().map((t) => t.text)).toEqual(['table_1', 'table_2', 'table_3'])
   s().insertShape('dbtable', { x: 5000, y: 0 })
   expect(s().elements.filter(isSchema)).toHaveLength(2)
 })
 
-it('lo bloqueado no se edita', () => {
+it('locked elements are not edited', () => {
   s().setLocked(true)
   expect(tables().every((t) => t.locked)).toBe(true)
   s().editSchema(frame().id)
   expect(s().schemaEditor).toBeNull()
 })
 
-it('se guarda y se lee completo, y descarta columnas dañadas', () => {
+it('is saved and read in full, and drops damaged columns', () => {
   code(TWO)
   expect(cleanElements(JSON.parse(JSON.stringify(s().elements)))).toEqual(JSON.parse(JSON.stringify(s().elements)))
   const [bad] = cleanElements([{ ...tables()[0], columns: [null, { id: 3 }, { id: 'x', name: 'ok' }] }]) as ShapeElement[]
   expect(bad.columns).toEqual([{ id: 'x', name: 'ok', type: 'varchar' }])
 })
 
-it('la relación sale de la fila de su columna, también con las tablas una sobre otra', () => {
+it('a relation leaves from its column\'s row, also with one table above the other', () => {
   code(TWO)
   const [users, posts] = tables()
   const ends = () => {

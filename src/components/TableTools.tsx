@@ -18,7 +18,7 @@ const pill = `absolute flex h-7 items-center justify-center gap-1 rounded-lg bor
 
 const stop = { onPointerDown: (e: React.PointerEvent) => e.stopPropagation(), onDoubleClick: (e: React.MouseEvent) => e.stopPropagation() }
 
-/** Lo que se puede hacer sobre las tablas sin salir del lienzo: añadir y escribir en cada celda. */
+/** What can be done to tables right on the canvas: adding, and writing in each cell. */
 export default function TableTools({ hover }: { hover: TableHover }) {
   const elements = useEditor((s) => s.elements)
   const selection = useEditor((s) => s.selection)
@@ -39,16 +39,16 @@ export default function TableTools({ hover }: { hover: TableHover }) {
     <>
       {table && !table.locked && (
         <button type="button" {...stop} onClick={() => newColumnIn(table.id)} className={pill}
-          aria-label={`Añadir columna a ${table.text}`}
+          aria-label={`Add column to ${table.text}`}
           style={{ left: x(table.x), top: y(table.y + table.h) + 11, width: Math.max(104, table.w * view.zoom) }}>
-          <Plus size={15} aria-hidden /> Columna
+          <Plus size={15} aria-hidden /> Column
         </button>
       )}
       {schema && !schema.locked && !tablesOf(elements, schema.id).some((t) => t.locked) && (
         <button type="button" {...stop} onClick={() => newTableIn(schema.id)} className={`${pill} -translate-x-full`}
-          aria-label={`Añadir tabla a ${schema.text || 'la base de datos'}`}
+          aria-label={`Add table to ${schema.text || 'the database'}`}
           style={{ left: x(schema.x + schema.w) - 10, top: y(schema.y) + 10 }}>
-          <Plus size={15} aria-hidden /> Tabla
+          <Plus size={15} aria-hidden /> Table
         </button>
       )}
       {cell && isTable(editing) && <Cell key={`${cell.table}|${cell.column}|${cell.part}`} table={editing} column={cell.column} part={cell.part} />}
@@ -56,7 +56,7 @@ export default function TableTools({ hover }: { hover: TableHover }) {
   )
 }
 
-/** Campo para escribir encima del nombre de la tabla, o del nombre o el tipo de una columna. */
+/** Field to write over the table name, or over a column's name or type. */
 function Cell({ table, column: id, part }: { table: ShapeElement; column?: string; part: 'name' | 'type' }) {
   const view = useEditor((s) => s.view)
   const { change, set } = useEditor.getState()
@@ -89,7 +89,7 @@ function Cell({ table, column: id, part }: { table: ShapeElement; column?: strin
     }
   }
 
-  /** Orden con Tab: nombre de la tabla y, por cada columna, su nombre y su tipo. */
+  /** Tab order: the table name and then, for each column, its name and its type. */
   const step = (back: boolean) => {
     const at = (column ? index * 2 + (part === 'type' ? 2 : 1) : 0) + (back ? -1 : 1)
     save()
@@ -112,7 +112,7 @@ function Cell({ table, column: id, part }: { table: ShapeElement; column?: strin
 
   if (id && !column) return null
   const box = cellBox(table, id, part)
-  // Con el lienzo alejado el campo no baja de un tamaño que se pueda leer.
+  // When zoomed out, the field never gets too small to read.
   const fontSize = Math.max(14, box.fontSize * view.zoom)
   const height = Math.max(26, rowHeight(table.fontSize) * view.zoom - 4)
   const width = Math.max(box.w * view.zoom, measure(value, fontSize) + (part === 'type' ? 50 : 28), 90)
@@ -122,9 +122,9 @@ function Cell({ table, column: id, part }: { table: ShapeElement; column?: strin
     <>
       <input
         ref={ref}
-        aria-label={!column ? 'Nombre de la tabla' : part === 'type' ? `Tipo de ${column.name}` : 'Nombre de la columna'}
+        aria-label={!column ? 'Table name' : part === 'type' ? `Type of ${column.name}` : 'Column name'}
         value={value}
-        list={part === 'type' ? 'tipos-sql' : undefined}
+        list={part === 'type' ? 'sql-types' : undefined}
         spellCheck={false}
         autoCapitalize="off"
         autoComplete="off"
@@ -135,17 +135,17 @@ function Cell({ table, column: id, part }: { table: ShapeElement; column?: strin
         className="absolute rounded-md bg-canvas px-2 text-text outline-2 outline-sun"
         style={{ left, top: box.mid * view.zoom + view.y - height / 2, width, height, fontSize, fontFamily: "'Shantell Sans', cursive" }}
       />
-      <datalist id="tipos-sql">{TYPES.map((t) => <option key={t} value={t} />)}</datalist>
+      <datalist id="sql-types">{TYPES.map((t) => <option key={t} value={t} />)}</datalist>
       {column && (
-        <div role="toolbar" aria-label={`Opciones de ${column.name}`} {...stop}
-          // Sin quitarle el foco al campo, para no perder lo que se está escribiendo.
+        <div role="toolbar" aria-label={`Options for ${column.name}`} {...stop}
+          // Keep focus in the field so what is being typed isn't lost.
           onMouseDown={(e) => e.preventDefault()}
           className="absolute flex gap-0.5 rounded-lg border border-line bg-panel p-0.5 shadow-lg shadow-black/25"
           style={{ left: (table.x + table.w) * view.zoom + view.x + 18, top: box.mid * view.zoom + view.y - 19 }}>
-          <Option label="Clave principal" on={!!column.pk} onClick={() => update({ pk: !column.pk || undefined })}><KeyRound size={15} /></Option>
-          <Option label="Obligatoria (NOT NULL)" on={!!column.notNull} onClick={() => update({ notNull: !column.notNull || undefined })}>NN</Option>
-          <Option label="Única (UNIQUE)" on={!!column.unique} onClick={() => update({ unique: !column.unique || undefined })}>U</Option>
-          <Option label="Borrar columna" onClick={() => {
+          <Option label="Primary key" on={!!column.pk} onClick={() => update({ pk: !column.pk || undefined })}><KeyRound size={15} /></Option>
+          <Option label="Required (NOT NULL)" on={!!column.notNull} onClick={() => update({ notNull: !column.notNull || undefined })}>NN</Option>
+          <Option label="Unique (UNIQUE)" on={!!column.unique} onClick={() => update({ unique: !column.unique || undefined })}>U</Option>
+          <Option label="Delete column" onClick={() => {
             set({ cell: null })
             change((els) => patchTable(els, table.id, (t) => ({ columns: t.columns?.filter((c) => c.id !== id) })))
           }}><Trash2 size={15} /></Option>

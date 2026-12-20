@@ -2,7 +2,7 @@ import { useEffect, useRef, type DragEvent } from 'react'
 import type { ShapeKind } from '../types'
 import { useGestures } from '../hooks/useGestures'
 import { openFile } from '../lib/actions'
-import { SHAPES } from '../lib/shapes'
+import { SHAPE_MIME, SHAPES } from '../lib/shapes'
 import { useEditor } from '../store/editor.store'
 import QuickConnect from './QuickConnect'
 import Scene from './Scene'
@@ -10,7 +10,6 @@ import SelectionLayer from './SelectionLayer'
 import TableTools from './TableTools'
 import TextEditor from './TextEditor'
 
-export const SHAPE_MIME = 'application/x-eclipsedraw-shape'
 const GRID = 32
 
 export default function Canvas() {
@@ -43,7 +42,7 @@ export default function Canvas() {
     }
   }
 
-  // Al alejar mucho, la cuadrícula se espacia para no volverse una mancha.
+  // When zoomed far out, the grid spreads so it doesn't turn into a blur.
   let step = GRID * view.zoom
   while (step < 20) step *= 4
   const cursor = panning || tool === 'hand' ? 'grab' : tool === 'select' ? 'default' : tool === 'text' ? 'text' : 'crosshair'
@@ -63,7 +62,7 @@ export default function Canvas() {
       onDragOver={(e) => e.preventDefault()}
       onDrop={onDrop}
     >
-      <svg className="absolute inset-0 size-full" role="img" aria-label="Lienzo" {...handlers}>
+      <svg className="absolute inset-0 size-full" role="img" aria-label="Canvas" {...handlers}>
         <g transform={`translate(${view.x} ${view.y}) scale(${view.zoom})`}>
           <Scene elements={elements} theme={theme} editingId={editingId} />
         </g>

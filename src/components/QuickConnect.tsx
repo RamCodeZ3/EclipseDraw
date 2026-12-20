@@ -2,14 +2,14 @@ import { Plus } from 'lucide-react'
 import { useEditor, type Side } from '../store/editor.store'
 
 const SIDES: { side: Side; x: number; y: number; label: string }[] = [
-  { side: 'top', x: 0.5, y: 0, label: 'arriba' },
-  { side: 'right', x: 1, y: 0.5, label: 'a la derecha' },
-  { side: 'bottom', x: 0.5, y: 1, label: 'abajo' },
-  { side: 'left', x: 0, y: 0.5, label: 'a la izquierda' },
+  { side: 'top', x: 0.5, y: 0, label: 'above' },
+  { side: 'right', x: 1, y: 0.5, label: 'on the right' },
+  { side: 'bottom', x: 0.5, y: 1, label: 'below' },
+  { side: 'left', x: 0, y: 0.5, label: 'on the left' },
 ]
 const OFFSET = 32
 
-/** Botones + alrededor de la forma elegida: añaden la siguiente ya conectada. */
+/** + buttons around the selected shape: each adds the next one, already connected. */
 export default function QuickConnect() {
   const el = useEditor((s) =>
     s.selection.length === 1 && s.tool === 'select' && !s.busy && !s.editingId
@@ -22,8 +22,8 @@ export default function QuickConnect() {
     <button
       key={side}
       type="button"
-      aria-label={`Añadir forma conectada ${label}`}
-      title="Añadir forma conectada"
+      aria-label={`Add connected shape ${label}`}
+      title="Add connected shape"
       onPointerDown={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
       onClick={() => addConnected(el.id, side)}

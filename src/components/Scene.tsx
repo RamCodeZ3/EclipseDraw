@@ -20,7 +20,7 @@ type StrokeProps = {
   dashed?: boolean
 }
 
-/** Un trazo limpio o, con el mismo camino, hecho a mano. */
+/** A clean stroke or, along the same path, a hand-drawn one. */
 function Stroke({ d, stroke, strokeWidth, fill = 'none', rough: byHand, seed, dashed }: StrokeProps) {
   const sketch = useMemo(() => {
     if (!byHand) return null
@@ -62,7 +62,7 @@ function Lines({ lines, x, top, fontSize, color, anchor }: LinesProps) {
   )
 }
 
-/** Tabla o clase: título centrado y filas debajo. */
+/** Table or class: centered title with rows below. */
 function Record({ lines, width, box, fontSize, color, line, strokeWidth }: {
   lines: string[]
   width: number
@@ -122,7 +122,7 @@ const ShapeView = memo(function ShapeView({ el, theme, hideText }: ViewProps<Sha
 
 const KEY = ICONS.auth
 
-/** Tabla de base de datos: cabecera con su nombre y una fila por columna. */
+/** Database table: a header with its name and one row per column. */
 const TableView = memo(function TableView({ el, theme }: ViewProps<ShapeElement>) {
   const { w, h, fontSize, columns = [] } = el
   const head = headHeight(fontSize)
@@ -142,7 +142,7 @@ const TableView = memo(function TableView({ el, theme }: ViewProps<ShapeElement>
       <Lines lines={[el.text]} x={TABLE_PAD} top={(head - fontSize * LINE_HEIGHT) / 2} fontSize={fontSize}
         color={textOn(fill, theme)} anchor="start" />
       {!columns.length && (
-        <Lines lines={['Sin columnas']} x={TABLE_PAD} top={head + 3 + (row - fontSize * LINE_HEIGHT) / 2}
+        <Lines lines={['No columns']} x={TABLE_PAD} top={head + 3 + (row - fontSize * LINE_HEIGHT) / 2}
           fontSize={fontSize} color={muted} anchor="start" />
       )}
       {columns.map((c, i) => {
@@ -180,7 +180,7 @@ const TableView = memo(function TableView({ el, theme }: ViewProps<ShapeElement>
 type LinkViewProps = ViewProps<LinkElement> & { path: string; head: string; midX: number; midY: number }
 
 const LinkView = memo(function LinkView({ el, theme, hideText, path, head, midX, midY }: LinkViewProps) {
-  const maskId = `corte${useId().replace(/\W/g, '')}`
+  const maskId = `cut${useId().replace(/\W/g, '')}`
   const stroke = resolveColor(el.stroke, theme)
   const lines = el.text && !hideText ? el.text.split('\n') : []
   const w = Math.max(0, ...lines.map((l) => measure(l, el.fontSize))) + 12
@@ -188,7 +188,7 @@ const LinkView = memo(function LinkView({ el, theme, hideText, path, head, midX,
   return (
     <g>
       {lines.length > 0 && (
-        // La línea se corta bajo la etiqueta, también al exportar sin fondo.
+        // The line is cut under its label, also when exporting without background.
         <mask id={maskId} maskUnits="userSpaceOnUse" x={-1e6} y={-1e6} width={2e6} height={2e6}>
           <rect x={-1e6} y={-1e6} width={2e6} height={2e6} fill="#fff" />
           <rect x={midX - w / 2} y={midY - h / 2} width={w} height={h} fill="#000" />
@@ -225,7 +225,7 @@ const TextView = memo(function TextView({ el, theme, hideText }: ViewProps<TextE
 
 type SceneProps = { elements: Element[]; theme: ThemeName; editingId?: string | null }
 
-/** El dibujo. Lo usan el lienzo y la exportación, así que siempre coinciden. */
+/** The drawing. Shared by the canvas and the export, so they always match. */
 export default function Scene({ elements, theme, editingId }: SceneProps) {
   const map = useMemo(() => toMap(elements), [elements])
   return elements.map((el) => {

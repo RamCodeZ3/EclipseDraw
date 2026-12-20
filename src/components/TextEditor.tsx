@@ -8,7 +8,7 @@ import { useEditor } from '../store/editor.store'
 
 type Writable = ShapeElement | LinkElement | TextElement
 
-/** Cuadro para escribir justo encima del texto que se edita. */
+/** Text box placed right over the text being edited. */
 export default function TextEditor() {
   const el = useEditor((s) => s.elements.find((e) => e.id === s.editingId))
   if (!el || el.type === 'draw') return null
@@ -50,7 +50,7 @@ function Editor({ el }: { el: Writable }) {
       <div className={`absolute flex justify-center ${align.top ? 'items-start' : 'items-center'}`} style={place}>
         <textarea
           ref={ref}
-          aria-label="Texto"
+          aria-label="Text"
           value={value}
           rows={1}
           spellCheck={false}

@@ -10,7 +10,7 @@ import { startPersistence } from './store/persist.ts'
 
 startPersistence()
 
-// El texto se mide para partirlo en líneas: conviene tener la fuente antes.
+// Text is measured to wrap it into lines, so the font should be loaded first.
 const font = document.fonts.load('400 18px "Shantell Sans"').catch(() => [])
 await Promise.race([font, new Promise((done) => setTimeout(done, 1500))])
 clearMeasurements()

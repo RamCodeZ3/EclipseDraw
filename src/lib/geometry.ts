@@ -38,11 +38,11 @@ export const contains = (outer: Box, inner: Box) =>
   inner.x >= outer.x && inner.y >= outer.y &&
   inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h
 
-// --- Conexiones ---------------------------------------------------------
+// --- Links ----------------------------------------------------------------
 
 const GAP = 5
 
-/** Punto del contorno de la forma en dirección a `toward`. */
+/** Point on the shape's outline in the direction of `toward`. */
 function outlinePoint(shape: ShapeElement, toward: Point): Point {
   const c = center(shape)
   const dx = toward.x - c.x
@@ -62,10 +62,10 @@ function boundShape(id: string | undefined, map: ElementMap): ShapeElement | und
   return el?.type === 'shape' ? el : undefined
 }
 
-/** Tramo recto mínimo al salir de una tabla: ahí va la marca de la relación. */
+/** Minimum straight segment when leaving a table: the relation mark goes there. */
 const STUB = 34
 
-/** Relación entre columnas: sale siempre por los lados, a la altura de cada fila. */
+/** Relation between columns: always leaves from the sides, at the height of each row. */
 function relationPoints(link: LinkElement, a: ShapeElement | undefined, b: ShapeElement | undefined): Point[] {
   const boxA: Box = a ?? { ...link.start, w: 0, h: 0 }
   const boxB: Box = b ?? { ...link.end, w: 0, h: 0 }
@@ -78,14 +78,14 @@ function relationPoints(link: LinkElement, a: ShapeElement | undefined, b: Shape
       : [{ x: x1, y: y1 }, { x: mid, y: y1 }, { x: mid, y: y2 }, { x: x2, y: y2 }]
   if (boxB.x - right1 >= STUB * 2) return route(right1, (right1 + boxB.x) / 2, boxB.x)
   if (boxA.x - right2 >= STUB * 2) return route(boxA.x, (boxA.x + right2) / 2, right2)
-  // Una encima de otra: la línea las rodea por el lado que quede más cerca.
+  // One above the other: the line goes around them on the closest side.
   const right = Math.abs(right1 - right2) <= Math.abs(boxA.x - boxB.x)
   return right
     ? route(right1, Math.max(right1, right2) + STUB, right2)
     : route(boxA.x, Math.min(boxA.x, boxB.x) - STUB, boxB.x)
 }
 
-/** Marcas de una relación (uno, muchos, opcional) y la línea que las une, sin pisarlas. */
+/** Relation marks (one, many, optional) and the line joining them without overlapping. */
 export function relationPaths(points: Point[], rel: string): { line: Point[]; marks: string } {
   const line = [...points]
   let marks = ''
@@ -105,7 +105,7 @@ export function relationPaths(points: Point[], rel: string): { line: Point[]; ma
   return { line, marks }
 }
 
-/** Puntos por los que pasa una flecha o línea, ya unida a sus formas. */
+/** Points an arrow or line goes through, once attached to its shapes. */
 export function linkPoints(link: LinkElement, map: ElementMap): Point[] {
   const a = boundShape(link.startId, map)
   const b = boundShape(link.endId, map)
@@ -174,7 +174,7 @@ export function arrowHead(points: Point[], strokeWidth: number): string {
   return `M${wing(0.5)}L${tip.x} ${tip.y}L${wing(-0.5)}`
 }
 
-/** Mitad del recorrido: ahí va la etiqueta de la conexión. */
+/** Midpoint of the path: where the link's label goes. */
 export function midPoint(points: Point[]): Point {
   let total = 0
   for (let i = 1; i < points.length; i++) total += distance(points[i - 1], points[i])
@@ -193,7 +193,7 @@ export function midPoint(points: Point[]): Point {
   return points[0]
 }
 
-// --- Lápiz ----------------------------------------------------------------
+// --- Pen ------------------------------------------------------------------
 
 export function drawPath(points: Point[]): string {
   if (points.length === 1) return `M${points[0].x} ${points[0].y}h0.01`
@@ -207,7 +207,7 @@ export function drawPath(points: Point[]): string {
   return `${d}L${last.x} ${last.y}`
 }
 
-// --- Consultas ------------------------------------------------------------
+// --- Queries --------------------------------------------------------------
 
 export function boundsOf(el: Element, map: ElementMap): Box {
   if (el.type === 'link') return boxOfPoints(linkPoints(el, map))
@@ -233,7 +233,7 @@ function nearLine(p: Point, points: Point[], tolerance: number): boolean {
 export function insideShape(p: Point, el: ShapeElement, pad = 0): boolean {
   if (!inBox(p, el, pad)) return false
   if (isFrame(el.kind)) {
-    // Solo el borde y la franja del título: dentro se trabaja como en el lienzo.
+    // Only the border and the title strip: inside, it works like the canvas.
     const edge = 8 + pad
     const inner = { x: el.x + edge, y: el.y + Math.max(edge, el.fontSize * 1.3 + 14), w: el.w - edge * 2, h: 0 }
     inner.h = el.y + el.h - edge - inner.y
@@ -274,14 +274,14 @@ function segmentTouches(a: Point, b: Point, box: Box): boolean {
   return from <= to
 }
 
-/** Si el recuadro de selección toca el elemento, aunque sea solo una parte. */
+/** Whether the selection box touches the element, even if only in part. */
 export function touches(el: Element, box: Box, map: ElementMap): boolean {
   if (el.type === 'link' || el.type === 'draw') {
     const points = el.type === 'link' ? linkPoints(el, map) : el.points
     return points.some((p, i) => segmentTouches(points[Math.max(0, i - 1)], p, box))
   }
   if (!intersects(el, box)) return false
-  // Trabajar dentro de una zona no la selecciona: hay que tocar su borde.
+  // Working inside a zone doesn't select it: its border must be touched.
   return !(el.type === 'shape' && isFrame(el.kind) && contains(el, box))
 }
 
@@ -300,7 +300,7 @@ export function shapeAt(p: Point, elements: Element[], pad: number): ShapeElemen
   return undefined
 }
 
-/** Añade las tablas de los recuadros elegidos y las relaciones entre tablas elegidas. */
+/** Adds the tables of the selected frames and the relations between selected tables. */
 export function withMembers(ids: Iterable<string>, elements: Element[]): Set<string> {
   const all = new Set(ids)
   for (const e of elements) if (e.type === 'shape' && e.schemaId && all.has(e.schemaId)) all.add(e.id)
@@ -308,7 +308,7 @@ export function withMembers(ids: Iterable<string>, elements: Element[]): Set<str
   return all
 }
 
-/** Añade lo que está dentro de las zonas y pantallas elegidas, y por encima de ellas. */
+/** Adds whatever is inside the selected zones and screens, and above them. */
 export function withContents(ids: ReadonlySet<string>, elements: Element[]): Set<string> {
   const all = withMembers(ids, elements)
   const map = toMap(elements)
@@ -319,7 +319,7 @@ export function withContents(ids: ReadonlySet<string>, elements: Element[]): Set
   return all
 }
 
-// --- Transformaciones -------------------------------------------------------
+// --- Transforms -------------------------------------------------------------
 
 export function moveElement(el: Element, dx: number, dy: number): Element {
   const shift = (p: Point) => ({ x: p.x + dx, y: p.y + dy })
@@ -328,7 +328,7 @@ export function moveElement(el: Element, dx: number, dy: number): Element {
   return { ...el, x: el.x + dx, y: el.y + dy }
 }
 
-/** Lleva un elemento de la caja `from` a la caja `to`. */
+/** Takes an element from box `from` to box `to`. */
 export function scaleElement(el: Element, from: Box, to: Box): Element {
   const sx = from.w ? to.w / from.w : 1
   const sy = from.h ? to.h / from.h : 1
@@ -341,14 +341,14 @@ export function scaleElement(el: Element, from: Box, to: Box): Element {
     const k = fontSize / el.fontSize
     return { ...el, ...corner, w: el.w * k, h: el.h * k, fontSize }
   }
-  // Las tablas miden lo que ocupan sus columnas: solo cambian de sitio.
+  // Tables are as big as their columns need: they only change position.
   if (el.kind === 'dbtable') return { ...el, ...corner }
   return { ...el, ...corner, w: Math.max(20, el.w * sx), h: Math.max(20, el.h * sy) }
 }
 
 export type Guide = { axis: 'x' | 'y'; at: number; from: number; to: number }
 
-/** Ajuste que alinea `box` con los bordes o centros de las demás formas. */
+/** Snap that aligns `box` with the edges or centers of the other shapes. */
 export function snapBox(box: Box, others: Box[], tolerance: number) {
   const guides: Guide[] = []
   const solve = (axis: 'x' | 'y'): number => {

@@ -19,11 +19,11 @@ function colorize(code: string): Piece[] {
 
 const LINE = 22
 
-/** Editor de código ligero: un área de texto transparente sobre el mismo texto coloreado. */
+/** Lightweight code editor: a transparent textarea over the same text, colored. */
 export default function CodeEditor({ value, errorLine, reveal, onChange, onBlur }: {
   value: string
   errorLine?: number
-  /** Línea que debe quedar a la vista. */
+  /** Line that must stay in view. */
   reveal?: number
   onChange: (value: string) => void
   onBlur: () => void
@@ -39,14 +39,14 @@ export default function CodeEditor({ value, errorLine, reveal, onChange, onBlur 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     e.stopPropagation()
     const node = e.currentTarget
-    // Con insertText, deshacer dentro del editor sigue funcionando.
+    // insertText keeps the editor's own undo working.
     const insert = (text: string) => {
       e.preventDefault()
       document.execCommand('insertText', false, text)
     }
     if (e.key === 'Escape') node.blur()
     else if (e.key === '}' && node.selectionStart === node.selectionEnd) {
-      // La llave que cierra vuelve un nivel atrás.
+      // A closing brace goes back one level.
       const start = node.value.lastIndexOf('\n', node.selectionStart - 1) + 1
       if (!/^ {2,}$/.test(node.value.slice(start, node.selectionStart))) return
       node.setSelectionRange(node.selectionStart - 2, node.selectionStart)
@@ -76,7 +76,7 @@ export default function CodeEditor({ value, errorLine, reveal, onChange, onBlur 
             {pieces.map((p, i) => <span key={i} className={p.kind}>{p.text}</span>)}{'\n'}
           </pre>
           <textarea
-            aria-label="Código de la base de datos"
+            aria-label="Database code"
             aria-invalid={errorLine !== undefined}
             value={value}
             wrap="off"

@@ -1,7 +1,7 @@
 import { useEditor } from '../store/editor.store'
 import { addColumn, addTable } from './schema'
 
-/** Añade una columna y deja listo el cursor en su nombre. */
+/** Adds a column and leaves the cursor ready in its name. */
 export function newColumnIn(tableId: string) {
   const { elements, change, set } = useEditor.getState()
   const made = addColumn(elements, tableId)
@@ -10,7 +10,7 @@ export function newColumnIn(tableId: string) {
   set({ cell: { table: tableId, column: made.id, part: 'name' } })
 }
 
-/** Añade una tabla y deja listo el cursor en su nombre. */
+/** Adds a table and leaves the cursor ready in its name. */
 export function newTableIn(schemaId: string) {
   const { elements, change, set, showSchema } = useEditor.getState()
   const made = addTable(elements, schemaId)

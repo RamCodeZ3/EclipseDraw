@@ -5,7 +5,7 @@ import { useEditor } from '../store/editor.store'
 import { TOOLS } from '../lib/tools'
 import type { DialogName } from '../components/Header'
 
-/** Cuando se escribe o hay un diálogo abierto, el teclado no es del lienzo. */
+/** While typing, or with a dialog open, the keyboard doesn't belong to the canvas. */
 function isElsewhere(target: EventTarget | null) {
   return document.querySelector('dialog[open]') !== null ||
     (target instanceof HTMLElement && target.closest('input, textarea, select') !== null)
@@ -58,7 +58,7 @@ export function useShortcuts(openDialog: (d: DialogName) => void) {
         case 'arrowdown': return run(() => s.nudge(0, step))
         case '?': return run(() => openDialog('help'))
         case 'enter': {
-          // Enter sobre un botón enfocado lo pulsa.
+          // Enter on a focused button presses it.
           if (e.target instanceof HTMLElement && e.target.closest('button')) return
           if (s.selection.length === 1) run(() => s.startEditing(s.selection[0]))
           return

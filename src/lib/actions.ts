@@ -1,8 +1,8 @@
 import { useEditor } from '../store/editor.store'
 import { exampleDrawing } from './example'
-import { FILE_EXTENSION, parse, serialize } from './file'
+import { FILE_EXTENSION, parseDrawing, serializeDrawing } from './file'
 
-// Los selectores de archivo del sistema aún no están en los tipos de TypeScript.
+// The system file pickers are not in TypeScript's types yet.
 type PickerOptions = {
   suggestedName?: string
   types: { description: string; accept: Record<string, string[]> }[]
@@ -18,7 +18,7 @@ const MIME = 'application/json'
 const notify = (notice: string) => useEditor.setState({ notice })
 const isCancel = (e: unknown) => e instanceof DOMException && e.name === 'AbortError'
 
-/** Archivo del equipo en el que se guarda el dibujo actual, si ya se eligió. */
+/** File on disk the current drawing is saved to, once chosen. */
 let current: FileSystemFileHandle | null = null
 let openedAt = 0
 
@@ -27,7 +27,7 @@ function attach(handle: FileSystemFileHandle | null, steps = 0) {
   openedAt = steps
 }
 
-// Deshacer más allá de "abrir" devuelve el dibujo anterior: no debe acabar en el archivo de otro.
+// Undoing past "open" brings back the previous drawing, which must not end up in another drawing's file.
 useEditor.subscribe((s) => {
   if (current && s.past.length < openedAt) attach(null)
 })
@@ -42,38 +42,38 @@ export function download(blob: Blob, name: string) {
 }
 
 export const fileName = () =>
-  useEditor.getState().name.trim().replace(/[\\/:*?"<>|]+/g, '-') || 'dibujo'
+  useEditor.getState().name.trim().replace(/[\\/:*?"<>|]+/g, '-') || 'drawing'
 
 /**
- * Guarda en el equipo. La primera vez pregunta dónde; después escribe en el
- * mismo archivo. Si el navegador no lo permite, lo descarga.
+ * Saves to disk. The first time it asks where; after that it writes to the
+ * same file. If the browser doesn't allow it, the file is downloaded.
  */
 export async function saveFile(chooseAgain = false) {
   const { name, elements } = useEditor.getState()
-  const content = serialize({ name, elements })
+  const content = serializeDrawing({ name, elements })
   if (!window.showSaveFilePicker) {
     download(new Blob([content], { type: MIME }), fileName() + FILE_EXTENSION)
-    notify(`Descargado como ${fileName()}${FILE_EXTENSION}`)
+    notify(`Downloaded as ${fileName()}${FILE_EXTENSION}`)
     return
   }
   try {
     const handle = current && !chooseAgain ? current : await window.showSaveFilePicker({
       suggestedName: fileName() + FILE_EXTENSION,
-      types: [{ description: 'Dibujo de EclipseDraw', accept: { [MIME]: [FILE_EXTENSION] } }],
+      types: [{ description: 'EclipseDraw drawing', accept: { [MIME]: [FILE_EXTENSION] } }],
     })
     const file = await handle.createWritable()
     await file.write(content)
     await file.close()
     if (handle !== current) attach(handle)
-    notify(`Guardado en ${handle.name}`)
+    notify(`Saved to ${handle.name}`)
   } catch (e) {
-    if (!isCancel(e)) notify('No se pudo escribir el archivo. Prueba con Guardar como.')
+    if (!isCancel(e)) notify('Could not write the file. Try Save as.')
   }
 }
 
 export async function openFile(file: File, handle: FileSystemFileHandle | null = null) {
-  const drawing = parse(await file.text())
-  if (!drawing) return notify(`"${file.name}" no es un dibujo de EclipseDraw.`)
+  const drawing = parseDrawing(await file.text())
+  if (!drawing) return notify(`"${file.name}" is not an EclipseDraw drawing.`)
   useEditor.getState().load(drawing.name, drawing.elements)
   attach(handle, useEditor.getState().past.length)
 }
@@ -82,11 +82,11 @@ export async function pickFile() {
   if (window.showOpenFilePicker) {
     try {
       const [handle] = await window.showOpenFilePicker({
-        types: [{ description: 'Dibujo de EclipseDraw', accept: { [MIME]: [FILE_EXTENSION, '.json'] } }],
+        types: [{ description: 'EclipseDraw drawing', accept: { [MIME]: [FILE_EXTENSION, '.json'] } }],
       })
       await openFile(await handle.getFile(), handle)
     } catch (e) {
-      if (!isCancel(e)) notify('No se pudo leer el archivo.')
+      if (!isCancel(e)) notify('Could not read the file.')
     }
     return
   }
@@ -100,15 +100,15 @@ export async function pickFile() {
 }
 
 export function openExample() {
-  useEditor.getState().load('Arquitectura de pedidos', exampleDrawing())
+  useEditor.getState().load('Order architecture', exampleDrawing())
   attach(null)
 }
 
-/** Lienzo en blanco. Lo que se dibuje después no pisa el archivo anterior. */
+/** Blank canvas. What is drawn next won't overwrite the previous file. */
 export function clearCanvas() {
   useEditor.getState().change(() => [], [])
   attach(null)
-  notify('Lienzo vacío. Con deshacer vuelve todo.')
+  notify('Canvas cleared. Undo brings everything back.')
 }
 
 export async function toggleFullscreen() {
@@ -116,6 +116,6 @@ export async function toggleFullscreen() {
     if (document.fullscreenElement) await document.exitFullscreen()
     else await document.documentElement.requestFullscreen()
   } catch {
-    notify('El navegador no permitió la pantalla completa. Prueba con F11.')
+    notify('The browser did not allow full screen. Try F11.')
   }
 }

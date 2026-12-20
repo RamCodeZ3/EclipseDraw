@@ -1,19 +1,19 @@
 import { expect, it } from 'vitest'
-import { parse, serialize } from './file'
+import { parseDrawing, serializeDrawing } from './file'
 import { exampleDrawing } from './example'
 
-it('guarda y abre el mismo dibujo', () => {
+it('saves and opens the same drawing', () => {
   const elements = exampleDrawing()
-  expect(parse(serialize({ name: 'Prueba', elements }))).toEqual({ name: 'Prueba', elements })
+  expect(parseDrawing(serializeDrawing({ name: 'Test', elements }))).toEqual({ name: 'Test', elements })
 })
 
-it('rechaza lo que no es un dibujo', () => {
-  expect(parse('hola')).toBeNull()
-  expect(parse('{"elements":[]}')).toBeNull()
+it('rejects anything that is not a drawing', () => {
+  expect(parseDrawing('hola')).toBeNull()
+  expect(parseDrawing('{"elements":[]}')).toBeNull()
 })
 
-it('descarta elementos rotos y colores que no lo son', () => {
-  const drawing = parse(JSON.stringify({
+it('drops broken elements and invalid colors', () => {
+  const drawing = parseDrawing(JSON.stringify({
     type: 'eclipsedraw',
     elements: [
       { id: 'a', type: 'shape', kind: 'rect', x: 0, y: 0, w: 10, h: 10, fill: 'url(http://x)' },

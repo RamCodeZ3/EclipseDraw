@@ -2,24 +2,23 @@ import { useMemo, useState } from 'react'
 import { ChevronRight, Search, Shapes, X } from 'lucide-react'
 import type { ShapeKind } from '../types'
 import { ICONS } from '../lib/icons'
-import { CATEGORIES, isIcon, SHAPES, shapePaths } from '../lib/shapes'
+import { CATEGORIES, isIcon, SHAPE_MIME, SHAPES, shapePaths } from '../lib/shapes'
 import { useEditor } from '../store/editor.store'
-import { SHAPE_MIME } from './Canvas'
 import { IconButton, panel } from './ui'
 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
-/** El recuadro vacío no diría nada: se enseña con sus dos tablas y su relación. */
+/** An empty frame would say nothing, so it is shown with two tables and their relation. */
 const SCHEMA_THUMB = [
   ...shapePaths('schema', 600, 260),
   { d: 'M70 60H230V200H70ZM70 110H230M370 60H530V200H370ZM370 110H530M230 155H370' },
 ]
 
-/** Miniatura hecha con el mismo trazo que tendrá en el lienzo. */
+/** Thumbnail made with the same stroke the shape will have on the canvas. */
 function Thumb({ kind }: { kind: ShapeKind }) {
   const icon = isIcon(kind) ? ICONS[kind] : null
   const { w, h } = SHAPES[kind]
-  // El grosor se ajusta para que todas se vean igual de finas a tamaño miniatura.
+  // Stroke width is adjusted so every shape looks equally thin as a thumbnail.
   const stroke = icon ? 1.7 : Math.max(w / 44, h / 28) * 1.7
   const paths = icon ? [{ d: icon }] : kind === 'schema' ? SCHEMA_THUMB : shapePaths(kind, w, h)
   return (
@@ -95,20 +94,20 @@ export default function Library() {
   return (
     <div className="pointer-events-none absolute top-[84px] left-4 flex flex-col items-start gap-2">
       <div className={`${panel} pointer-events-auto rounded-2xl p-1`}>
-        <IconButton label={open ? 'Cerrar formas' : 'Abrir formas'} aria-expanded={open} aria-controls="formas"
+        <IconButton label={open ? 'Close shapes' : 'Open shapes'} aria-expanded={open} aria-controls="shapes"
           active={open} onClick={() => set({ libraryOpen: !open })}>
           {open ? <X size={20} /> : <Shapes size={20} />}
         </IconButton>
       </div>
       {open && (
-        <aside id="formas" aria-label="Formas"
+        <aside id="shapes" aria-label="Shapes"
           className={`${panel} pointer-events-auto flex max-h-[calc(100dvh-250px)] w-72 scroll flex-col gap-3 rounded-2xl py-3.5 pr-1 pl-3.5`}>
           <label className="flex h-11 shrink-0 items-center gap-2 rounded-[10px] border border-line px-3 text-muted focus-within:border-text">
             <Search size={18} aria-hidden />
             <input
               type="text"
-              aria-label="Buscar forma"
-              placeholder="Buscar forma"
+              aria-label="Search shapes"
+              placeholder="Search shapes"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="w-full min-w-0 bg-transparent text-[15px] text-text outline-none placeholder:text-muted"
@@ -121,8 +120,8 @@ export default function Library() {
           </div>
           <p className="text-sm text-muted">
             {groups.length
-              ? 'Arrastra una forma al lienzo o haz clic para ponerla en el centro.'
-              : 'Ninguna forma se llama así. Prueba con "servidor", "lambda" o "botón".'}
+              ? 'Drag a shape onto the canvas, or click to place it in the center.'
+              : 'No shape has that name. Try "server", "lambda" or "button".'}
           </p>
         </aside>
       )}
