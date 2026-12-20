@@ -1,5 +1,146 @@
 @import "tailwindcss";
 
+:root {
+  --canvas: #ffffff;
+  --grid: rgb(0 0 0 / 0.045);
+  --panel: #ffffff;
+  --line: #ddddd8;
+  --hover: #f0f0ec;
+  --text: #111113;
+  --muted: #5f5f66;
+  --danger: #c0271a;
+  --code-word: #8a5a00;
+  --code-string: #1c6b45;
+  --code-mark: #5a4bb0;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --canvas: #1e1e21;
+  --grid: rgb(255 255 255 / 0.03);
+  --panel: #29292d;
+  --line: #3d3d43;
+  --hover: #36363b;
+  --text: #ffffff;
+  --muted: #b1b1b8;
+  --danger: #ff8a7a;
+  --code-word: #ffd21f;
+  --code-string: #9fd8a8;
+  --code-mark: #b9c4ff;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Gabarito Variable", system-ui, sans-serif;
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-hover: var(--hover);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-danger: var(--danger);
+  --color-code-word: var(--code-word);
+  --color-code-string: var(--code-string);
+  --color-code-mark: var(--code-mark);
+  --color-sun: #ffd21f;
+  --color-coal: #111113;
+}
+
+html, body, #root {
+  height: 100%;
+}
+
 body {
   overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--canvas);
+  color: var(--text);
+  font-family: var(--font-sans);
+}
+
+button, a, input {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
+}
+
+/* Custom scrollbar: thin, rounded, with its space reserved so nothing shifts. */
+.scroll {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.scroll::-webkit-scrollbar-track {
+  margin-block: 12px;
+  background: transparent;
+}
+
+.scroll::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--muted) 45%, transparent) padding-box;
+}
+
+.scroll::-webkit-scrollbar-thumb:hover {
+  background: #ffd21f padding-box;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--muted) transparent;
+  }
+}
+
+.hue {
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+}
+
+.hue::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 0 0 1px #000;
+}
+
+.hue::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 0 0 1px #000;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
 }

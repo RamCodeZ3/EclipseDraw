@@ -1,73 +1,35 @@
-# React + TypeScript + Vite
+<p align="center">
+  <img src="docs/banner.png" alt="EclipseDraw: draw the whole system. A diagram of an online shop, with its services and its database, on a dark canvas." />
+</p>
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+# EclipseDraw
 
-Currently, two official plugins are available:
+EclipseDraw is a whiteboard for drawing diagrams and complete systems. Open it in your browser and start drawing: there is no account to create.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Use it to plan an app, explain how something works, design a database or just get an idea out of your head.
 
-## React Compiler
+## What you can do
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+**Draw any system.** Pick from more than 90 shapes for servers, cloud services, screens, flows and everyday diagrams. Search them by name, or by brand: "redis", "lambda" and "stripe" all work.
 
-## Expanding the ESLint configuration
+**Connect ideas.** Draw an arrow from one shape to another and it stays attached when you move them. The + buttons around a shape add the next one, already connected.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+**Design databases.** Start with two sample tables, then click any name or type to change it. Drag from one column to another to relate them. If you prefer writing, edit the same tables as code.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+**Make it yours.** Choose clean or hand-drawn strokes, your own colors, and a dark or light canvas.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+**Share the result.** Export the whole drawing, or only a part of it, as PNG or SVG, with or without a background. You can also copy it and paste it straight into a chat or a document.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+## Your drawings stay with you
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Your work is saved in your browser as you draw. You can also save it as a file on your computer and open it again whenever you want. Nothing is uploaded.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Good to know
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+- Double-click anywhere to write.
+- Right-click to copy, reorder, duplicate or lock.
+- Press `?` to see every shortcut.
+
+## License
+
+EclipseDraw is free software under the [GNU General Public License v3.0](LICENSE). Copyright © 2025 Aram Musset.
