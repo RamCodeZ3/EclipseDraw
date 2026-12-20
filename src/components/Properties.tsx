@@ -7,6 +7,7 @@ import {
 import type { Color, Element, Tool } from '../types'
 import { FILLS, resolveColor, STROKES } from '../lib/palette'
 import { useEditor, type AlignTo } from '../store/editor.store'
+import ColorPicker from './ColorPicker'
 import { IconButton, panel, Segmented } from './ui'
 
 const ALIGN: { to: AlignTo; label: string; icon: LucideIcon }[] = [
@@ -29,13 +30,17 @@ function Swatches({ label, colors, value, onChange }: {
   onChange: (c: Color) => void
 }) {
   const theme = useEditor((s) => s.theme)
-  const custom = value.startsWith('#')
+  const myColors = useEditor((s) => s.myColors)
+  const saveColor = useEditor((s) => s.saveColor)
+  const [picking, setPicking] = useState(false)
+  const all = [...colors, ...myColors.map((color) => ({ color, label: color }))]
+  const unsaved = value.startsWith('#') && !myColors.includes(value)
   const ring = 'outline-2 outline-offset-2 outline-text'
   return (
-    <fieldset>
+    <fieldset className="min-w-0">
       <legend className="mb-2 text-sm text-muted">{label}</legend>
-      <div className="flex gap-2">
-        {colors.map((c) => (
+      <div className="flex flex-wrap gap-1.5">
+        {all.map((c) => (
           <button
             key={c.color}
             type="button"
@@ -49,34 +54,27 @@ function Swatches({ label, colors, value, onChange }: {
             {c.color === 'none' && <span className="absolute top-1/2 -left-1 h-px w-9 -rotate-45 bg-muted" />}
           </button>
         ))}
-        <label title="Otro color"
-          className={`relative flex size-7 cursor-pointer items-center justify-center rounded-full border border-dashed border-muted
-            focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-text ${custom ? ring : ''}`}
-          style={custom ? { background: value } : undefined}>
-          {!custom && <Plus size={14} aria-hidden />}
-          <ColorInput label={`${label}: otro color`} value={custom ? value : '#ffd21f'} onCommit={onChange} />
-        </label>
+        <button
+          type="button"
+          aria-label={`${label}: ${picking ? 'cerrar selector' : 'otro color'}`}
+          aria-expanded={picking}
+          title={picking ? 'Cerrar selector' : 'Otro color'}
+          onClick={() => setPicking(!picking)}
+          className={`flex size-7 items-center justify-center rounded-full border border-dashed border-muted ${unsaved ? ring : ''}`}
+        >
+          {picking ? <X size={14} /> : <Plus size={14} />}
+        </button>
       </div>
+      {picking && (
+        <ColorPicker label={label} value={value === 'none' ? '#ffd21f' : resolveColor(value, theme)}
+          onPick={onChange}
+          onSave={(hex) => {
+            saveColor(hex)
+            onChange(hex)
+            setPicking(false)
+          }} />
+      )}
     </fieldset>
-  )
-}
-
-/** El selector del navegador avisa en cada movimiento; solo el último cuenta como cambio. */
-function ColorInput({ label, value, onCommit }: { label: string; value: string; onCommit: (c: string) => void }) {
-  return (
-    <input
-      key={value}
-      type="color"
-      aria-label={label}
-      defaultValue={value}
-      ref={(node) => {
-        if (!node) return
-        const commit = () => onCommit(node.value)
-        node.addEventListener('change', commit)
-        return () => node.removeEventListener('change', commit)
-      }}
-      className="absolute inset-0 size-full cursor-pointer opacity-0"
-    />
   )
 }
 

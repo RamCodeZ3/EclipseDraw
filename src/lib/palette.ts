@@ -62,3 +62,27 @@ export function detailOn(fill: Color, stroke: Color, theme: ThemeName): string {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
   return (hi + 0.05) / (lo + 0.05) < 1.8 ? textOn(fill, theme) : b
 }
+
+export type Hsv = { h: number; s: number; v: number }
+
+export function hexToHsv(hex: string): Hsv {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+  const v = Math.max(r, g, b)
+  const d = v - Math.min(r, g, b)
+  let h = 0
+  if (d) {
+    if (v === r) h = ((g - b) / d + 6) % 6
+    else if (v === g) h = (b - r) / d + 2
+    else h = (r - g) / d + 4
+  }
+  return { h: h * 60, s: v ? d / v : 0, v }
+}
+
+export function hsvToHex({ h, s, v }: Hsv): string {
+  const channel = (n: number) => {
+    const k = (n + h / 60) % 6
+    const c = v - v * s * Math.max(0, Math.min(k, 4 - k, 1))
+    return Math.round(c * 255).toString(16).padStart(2, '0')
+  }
+  return `#${channel(5)}${channel(3)}${channel(1)}`
+}

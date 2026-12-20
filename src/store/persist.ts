@@ -1,4 +1,5 @@
 import { cleanElements } from '../lib/file'
+import { isColor } from '../lib/palette'
 import { DEFAULT_STYLE } from '../lib/create'
 import { clampZoom, useEditor, type EditorState } from './editor.store'
 
@@ -7,6 +8,7 @@ const KEY = 'eclipsedraw'
 const pick = (s: EditorState) => ({
   name: s.name, elements: s.elements, view: s.view,
   theme: s.theme, style: s.style, libraryOpen: s.libraryOpen,
+  myColors: s.myColors,
 })
 
 function restore() {
@@ -22,6 +24,7 @@ function restore() {
       theme: data.theme === 'dia' ? 'dia' : 'eclipse',
       style: { ...DEFAULT_STYLE, ...data.style },
       libraryOpen: data.libraryOpen === true,
+      myColors: Array.isArray(data.myColors) ? data.myColors.filter(isColor).slice(-6) : [],
     })
   } catch {
     // Datos ilegibles: se empieza con el lienzo vacío.
@@ -53,7 +56,8 @@ export function startPersistence() {
   useEditor.subscribe((s, prev) => {
     if (s.theme !== prev.theme) document.documentElement.dataset.theme = s.theme
     if (s.elements === prev.elements && s.view === prev.view && s.name === prev.name &&
-      s.theme === prev.theme && s.style === prev.style && s.libraryOpen === prev.libraryOpen) return
+      s.theme === prev.theme && s.style === prev.style && s.libraryOpen === prev.libraryOpen &&
+      s.myColors === prev.myColors) return
     clearTimeout(timer)
     timer = window.setTimeout(save, 400)
   })
