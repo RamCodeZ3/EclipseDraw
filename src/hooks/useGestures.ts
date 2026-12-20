@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import type { Box, Element, LinkElement, Point } from '../types'
 import {
-  boundsOfAll, boxFrom, distance, moveElement, scaleElement,
+  boundsOfAll, boxFrom, distance, inBox, moveElement, scaleElement,
   shapeAt, snapBox, toMap, topHit, touches, withContents, type Guide,
 } from '../lib/geometry'
+import { growSchemas, isRelation, isSchema, isTable, relate, type Field } from '../lib/schema'
+import { columnAt, rowHeight, rowY } from '../lib/table'
 import { cloneElements, makeDraw, makeLink, makeShape } from '../lib/create'
 import { heightForText } from '../lib/shapes'
 import { clampZoom, pickElements, useEditor, withoutElements } from '../store/editor.store'
@@ -15,8 +17,9 @@ type Gesture = {
   cancel?: () => void
 }
 
-export type Overlay = { marquee: Box | null; guides: Guide[]; target: string | null }
-const NOTHING: Overlay = { marquee: null, guides: [], target: null }
+/** `row`: columna sobre la que se soltaría una relación. */
+export type Overlay = { marquee: Box | null; guides: Guide[]; target: string | null; row: Box | null }
+const NOTHING: Overlay = { marquee: null, guides: [], target: null, row: null }
 
 const DRAG_START = 4
 const editor = () => useEditor.getState()
@@ -290,7 +293,7 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
         dy += snap.dy
         guides = snap.guides
       }
-      set({ elements: base.map((e) => (ids.has(e.id) ? moveElement(e, dx, dy) : e)) })
+      set({ elements: growSchemas(base.map((e) => (ids.has(e.id) ? moveElement(e, dx, dy) : e))) })
       setOverlay({ ...NOTHING, guides })
     })
     return {
@@ -338,6 +341,52 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
     })
   }
 
+  /** Tira una relación desde una columna hasta otra. Con `old`, cambia de sitio una que ya existe. */
+  function connect(from: Field, old?: LinkElement): Gesture {
+    const { elements, set, selection } = editor()
+    const others = elements.filter((e) => e !== old)
+    const table = elements.find((e) => e.id === from.table)
+    let to: Field | undefined
+    const finish = () => {
+      setOverlay(NOTHING)
+      set({ busy: false })
+    }
+    return {
+      move: ({ world }) => {
+        const over = shapeAt(world, others.filter(isTable), 10 / editor().view.zoom)
+        const column = over && columnAt(world, over, 10 / editor().view.zoom)
+        const valid = column && !(over.id === from.table && column.id === from.column)
+        to = valid ? { table: over.id, column: column.id } : undefined
+        const line: LinkElement = {
+          ...makeLink(world, world, false, { ...editor().style, stroke: 'sun', strokeWidth: 2, rough: false }), rel: '-',
+          startId: from.table, startField: from.column, endId: to?.table, endField: to?.column,
+        }
+        set({ busy: true, elements: [...others, line] })
+        const row = over && rowHeight(over.fontSize)
+        setOverlay({ ...NOTHING, row: to ? { x: over!.x, y: rowY(over!, column!.id) - row! / 2, w: over!.w, h: row! } : null })
+      },
+      end: () => {
+        finish()
+        set({ elements, selection })
+        if (!to) return
+        const target = elements.find((e) => e.id === to!.table)
+        const made = relate(others, from, to)
+        if (!made) {
+          if (isTable(target) && isTable(table) && target.schemaId !== table.schemaId) {
+            set({ notice: 'Solo se pueden relacionar tablas del mismo recuadro.' })
+          }
+          return
+        }
+        set({ elements: made.elements, selection: [made.id] })
+        editor().commit(elements)
+      },
+      cancel: () => {
+        finish()
+        set({ elements, selection })
+      },
+    }
+  }
+
   function moveEnd(link: LinkElement, end: 'start' | 'end'): Gesture {
     const { elements } = editor()
     const others = elements.filter((e) => e.id !== link.id)
@@ -368,9 +417,15 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
         const target = e.target as SVGElement
         const handle = target.dataset?.handle
         if (handle) return resize(handle)
+        const column = target.dataset?.column
+        if (column) return connect({ table: selection[0], column })
         const end = target.dataset?.end
         if (end === 'start' || end === 'end') {
           const link = elements.find((x) => x.id === selection[0])
+          if (isRelation(link)) {
+            return connect(end === 'end' ? { table: link.startId!, column: link.startField! }
+              : { table: link.endId!, column: link.endField! }, link)
+          }
           if (link?.type === 'link') return moveEnd(link, end)
         }
         const hit = topHit(input.world, elements, toMap(elements), tolerance)
@@ -434,7 +489,9 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
         gesture.current = null
         const { elements, selection, select, set, view } = editor()
         const p = toWorld({ x: e.clientX, y: e.clientY })
-        const hit = topHit(p, elements, toMap(elements), 7 / view.zoom)
+        // Dentro de una base de datos, el clic derecho es para ella aunque no toque nada.
+        const hit = topHit(p, elements, toMap(elements), 7 / view.zoom) ??
+          elements.findLast((e) => isSchema(e) && inBox(p, e))
         set({ tool: 'select', menu: { x: e.clientX, y: e.clientY } })
         if (!hit) select([])
         else if (!selection.includes(hit.id)) select([hit.id])

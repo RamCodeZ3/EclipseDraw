@@ -1,14 +1,18 @@
 import { create } from 'zustand'
 import type { Box, Element, Point, ShapeElement, ShapeKind, Style, ThemeName, Tool, View } from '../types'
-import { boundsOf, boundsOfAll, center, intersects, linkPoints, moveElement, toMap, withContents } from '../lib/geometry'
+import { boundsOf, boundsOfAll, center, intersects, linkPoints, moveElement, toMap, withContents, withMembers } from '../lib/geometry'
 import { cloneElements, DEFAULT_STYLE, makeLink, makeShape, makeText, newId } from '../lib/create'
 import { CONTAINERS, heightForText, withIconText } from '../lib/shapes'
+import { isSchema, sampleSchema, schemaOf, tablesOf, tidySchemas } from '../lib/schema'
 import { textSize } from '../lib/text'
 
 export type Side = 'top' | 'right' | 'bottom' | 'left'
 export type Layer = 'front' | 'forward' | 'backward' | 'back'
+export type SchemaMode = 'code' | 'mouse'
 export type AlignTo = 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom'
 
+/** Espacio que ocupa a la izquierda el panel de base de datos. */
+const SCHEMA_PANEL = 500
 const LOCKED_NOTICE = 'Está bloqueado. Desbloquéalo con clic derecho o desde el panel.'
 const HISTORY_LIMIT = 100
 const MIN_ZOOM = 0.1
@@ -34,6 +38,8 @@ type Data = {
   viewport: { w: number; h: number }
   /** Dónde está abierto el menú de clic derecho. */
   menu: Point | null
+  /** Base de datos que se está editando en el panel. */
+  schemaEditor: { id: string; mode: SchemaMode } | null
   /** Última elección de "con fondo" al exportar; también vale para copiar. */
   exportBackground: boolean
   /** Aviso breve al pie de la pantalla. */
@@ -59,6 +65,10 @@ type Actions = {
   setLocked: (locked: boolean) => void
   /** Empieza a escribir en un elemento, si se puede. */
   startEditing: (id: string) => void
+  /** Abre el panel de la base de datos a la que pertenece ese elemento. */
+  editSchema: (id: string, mode: SchemaMode) => void
+  /** Encuadra la base de datos que se edita si algún panel la tapa. */
+  showSchema: () => void
   group: () => void
   ungroup: () => void
   align: (to: AlignTo) => void
@@ -86,7 +96,9 @@ export function withGroups(ids: string[], elements: Element[]): string[] {
 /** Quita los elementos y deja sueltas, donde estaban, las flechas que los usaban. */
 export function withoutElements(elements: Element[], ids: Set<string>): Element[] {
   const map = toMap(elements)
-  return elements.filter((e) => !ids.has(e.id)).map((e) => {
+  return elements.filter((e) => !ids.has(e.id) &&
+    // Una relación sin una de sus tablas no es nada.
+    !(e.type === 'link' && e.rel && (ids.has(e.startId!) || ids.has(e.endId!)))).map((e) => {
     if (e.type !== 'link') return e
     const loseStart = !!e.startId && ids.has(e.startId)
     const loseEnd = !!e.endId && ids.has(e.endId)
@@ -102,13 +114,14 @@ export function withoutElements(elements: Element[], ids: Set<string>): Element[
 
 /** Solo los elementos pedidos; las flechas que pierden su forma quedan donde se ven. */
 export function pickElements(elements: Element[], ids: string[]): Element[] {
-  return withoutElements(elements, new Set(elements.filter((e) => !ids.includes(e.id)).map((e) => e.id)))
+  const wanted = withMembers(ids, elements)
+  return withoutElements(elements, new Set(elements.filter((e) => !wanted.has(e.id)).map((e) => e.id)))
 }
 
 /** El hueco libre más cercano a la forma. Las zonas y pantallas no estorban: se puede poner algo dentro. */
 function freeSpot(el: ShapeElement, elements: Element[]): Point {
   const taken = elements.flatMap((e) =>
-    e.type === 'text' || (e.type === 'shape' && !CONTAINERS.has(e.kind)) ? [e] : [])
+    e.type === 'text' || (e.type === 'shape' && (isSchema(el) || !CONTAINERS.has(e.kind))) ? [e] : [])
   const gap = 30
   for (let ring = 0; ring < 12; ring++) {
     const spots: Point[] = []
@@ -161,6 +174,26 @@ export const useEditor = create<EditorState>((set, get) => {
     return elements.filter((e) => ids.has(e.id))
   }
 
+  /** Vista que encuadra una caja en el espacio que dejan los paneles. */
+  const viewFor = (box: Box): View => {
+    const s = get()
+    // Margen para que ningún panel tape el dibujo.
+    const wide = s.viewport.w >= 1024
+    const designing = s.schemaEditor !== null
+    // En el teléfono el panel de base de datos ocupa la mitad de abajo.
+    const bottom = designing && s.viewport.w < 768 ? s.viewport.h / 2 - 60 : 0
+    const left = designing && s.viewport.w >= 768 ? SCHEMA_PANEL : !wide ? 32 : s.libraryOpen ? 332 : 100
+    const right = wide ? 270 : 32
+    const padY = 110
+    const zoom = clampZoom(Math.min(
+      1.25,
+      (s.viewport.w - left - right) / Math.max(box.w, 1),
+      (s.viewport.h - padY * 2 - bottom) / Math.max(box.h, 1),
+    ))
+    const c = center(box)
+    return { zoom, x: (s.viewport.w + left - right) / 2 - c.x * zoom, y: (s.viewport.h - bottom) / 2 - c.y * zoom }
+  }
+
   /** De esos ids, los que no están bloqueados. Avisa si lo están todos. */
   const unlocked = (ids: Iterable<string>): Set<string> => {
     const asked = new Set(ids)
@@ -185,6 +218,7 @@ export const useEditor = create<EditorState>((set, get) => {
     future: [],
     viewport: { w: 1280, h: 720 },
     menu: null,
+    schemaEditor: null,
     exportBackground: true,
     notice: null,
 
@@ -197,7 +231,9 @@ export const useEditor = create<EditorState>((set, get) => {
       get().commit(before)
     },
     commit: (before) => set((s) =>
-      before === s.elements ? s : { past: [...s.past.slice(1 - HISTORY_LIMIT), before], future: [] }),
+      before === s.elements ? s : {
+        past: [...s.past.slice(1 - HISTORY_LIMIT), before], future: [], elements: tidySchemas(s.elements),
+      }),
     undo: () => set((s) => {
       const last = s.past[s.past.length - 1]
       if (!last) return s
@@ -216,7 +252,7 @@ export const useEditor = create<EditorState>((set, get) => {
     selectAll: () => set((s) => ({ tool: 'select', selection: s.elements.filter((e) => !e.locked).map((e) => e.id) })),
 
     remove: (ids = get().selection) => {
-      const free = unlocked(ids)
+      const free = unlocked(withMembers(ids, get().elements))
       if (free.size) get().change((els) => withoutElements(els, free), [])
     },
     duplicate: () => {
@@ -237,16 +273,36 @@ export const useEditor = create<EditorState>((set, get) => {
       if (ids.size) get().change((els) => els.map((e) => (ids.has(e.id) ? moveElement(e, dx, dy) : e)))
     },
     setLocked: (locked) => {
-      const ids = new Set(get().selection)
+      const ids = withMembers(get().selection, get().elements)
+      if (locked) set({ schemaEditor: null })
       if (ids.size) get().change((els) => els.map((e) => (ids.has(e.id) ? { ...e, locked: locked || undefined } : e)))
     },
     startEditing: (id) => {
       const el = get().elements.find((e) => e.id === id)
       if (!el || el.type === 'draw') return
+      if (el.type === 'shape' && el.kind === 'dbtable') return get().editSchema(id, 'mouse')
       if (!unlocked([id]).size) return
       // Para escribir en un icono sin texto, primero se le devuelve.
       if (el.type === 'shape' && el.bare) get().change((els) => els.map((e) => (e === el ? withIconText(el, true) : e)))
       set({ editingId: id, selection: [id], tool: 'select' })
+    },
+    editSchema: (id, mode) => {
+      const { elements } = get()
+      const owner = schemaOf(elements, [id])
+      const frame = elements.find((e) => e.id === owner)
+      if (!isSchema(frame)) return
+      if ([frame, ...tablesOf(elements, frame.id)].some((e) => e.locked)) return set({ notice: LOCKED_NOTICE })
+      set({ schemaEditor: { id: frame.id, mode }, tool: 'select' })
+      get().showSchema()
+    },
+    showSchema: () => {
+      const { elements, schemaEditor, view, viewport } = get()
+      const frame = elements.find((e) => e.id === schemaEditor?.id)
+      if (!isSchema(frame)) return
+      const left = frame.x * view.zoom + view.x
+      const top = frame.y * view.zoom + view.y
+      const fits = left >= SCHEMA_PANEL && left + frame.w * view.zoom <= viewport.w - 260 && top >= 80 && top + frame.h * view.zoom <= viewport.h - 80
+      if (!fits) set({ view: viewFor(frame) })
     },
     reorder: (to) => {
       const ids = unlocked(get().selection)
@@ -305,8 +361,13 @@ export const useEditor = create<EditorState>((set, get) => {
 
     insertShape: (kind, at) => {
       const { elements, style } = get()
-      const el = makeShape(kind, at ?? viewCenter(), style)
+      const el = makeShape(kind, at ?? viewCenter(), kind === 'dbtable' ? { ...style, fill: 'sun', fontSize: 16 } : style)
       if (!at) Object.assign(el, freeSpot(el, elements))
+      if (kind === 'schema') {
+        get().change((els) => [...els, ...sampleSchema(el)], [el.id])
+        set({ tool: 'select', notice: 'Clic derecho en el recuadro para editarlo con código o con el ratón.' })
+        return
+      }
       // Las zonas van detrás: rodean, no tapan.
       get().change((els) => (kind === 'zone' ? [el, ...els] : [...els, el]), [el.id])
       set({ tool: 'select' })
@@ -376,21 +437,9 @@ export const useEditor = create<EditorState>((set, get) => {
       const k = zoom / s.view.zoom
       return { view: { zoom, x: p.x - (p.x - s.view.x) * k, y: p.y - (p.y - s.view.y) * k } }
     }),
-    fit: () => set((s) => {
-      const box = boundsOfAll(s.elements, toMap(s.elements))
-      if (!box) return { view: { x: 0, y: 0, zoom: 1 } }
-      // Margen para que ningún panel tape el dibujo.
-      const wide = s.viewport.w >= 1024
-      const left = !wide ? 32 : s.libraryOpen ? 332 : 100
-      const right = wide ? 270 : 32
-      const padY = 110
-      const zoom = clampZoom(Math.min(
-        1.25,
-        (s.viewport.w - left - right) / Math.max(box.w, 1),
-        (s.viewport.h - padY * 2) / Math.max(box.h, 1),
-      ))
-      const c = center(box)
-      return { view: { zoom, x: (s.viewport.w + left - right) / 2 - c.x * zoom, y: s.viewport.h / 2 - c.y * zoom } }
-    }),
+    fit: () => {
+      const box = boundsOfAll(get().elements, toMap(get().elements))
+      set({ view: box ? viewFor(box) : { x: 0, y: 0, zoom: 1 } })
+    },
   }
 })

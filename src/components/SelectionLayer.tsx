@@ -1,6 +1,8 @@
 import { Lock } from 'lucide-react'
 import type { Box, View } from '../types'
 import { boundsOf, boundsOfAll, linkPoints, toMap } from '../lib/geometry'
+import { isRelation, isTable } from '../lib/schema'
+import { rowHeight, rowY } from '../lib/table'
 import { useEditor } from '../store/editor.store'
 import type { Overlay } from '../hooks/useGestures'
 
@@ -32,6 +34,7 @@ export default function SelectionLayer({ overlay }: { overlay: Overlay }) {
   const frame = bounds && toScreen(bounds, view, 7)
   const target = overlay.target ? map.get(overlay.target) : undefined
   const locked = picked.some((e) => e.locked)
+  const tablesOnly = picked.every((e) => isTable(e) || isRelation(e))
   const onlyCorners = picked.some((e) => e.type === 'text') || (frame && (frame.w < 50 || frame.h < 50))
 
   return (
@@ -53,7 +56,7 @@ export default function SelectionLayer({ overlay }: { overlay: Overlay }) {
           </g>
         )
       })()}
-      {frame && !editing && !busy && !locked && HANDLES.filter((h) => !onlyCorners || h.length === 2).map((h) => {
+      {frame && !editing && !busy && !locked && !tablesOnly && HANDLES.filter((h) => !onlyCorners || h.length === 2).map((h) => {
         const x = frame.x + (h.includes('w') ? 0 : h.includes('e') ? frame.w : frame.w / 2)
         const y = frame.y + (h.includes('n') ? 0 : h.includes('s') ? frame.h : frame.h / 2)
         return (
@@ -75,6 +78,22 @@ export default function SelectionLayer({ overlay }: { overlay: Overlay }) {
             </g>
           )
         })
+      })()}
+      {isTable(single) && !busy && !locked && frame && single.columns?.map((c) => [frame.x, frame.x + frame.w].map((x) => {
+        const y = rowY(single, c.id) * view.zoom + view.y
+        return (
+          <g key={c.id + x} style={{ cursor: 'crosshair' }}>
+            <circle cx={x} cy={y} r={5} strokeWidth={1.5} className="fill-canvas" />
+            <circle data-column={c.id} cx={x} cy={y} r={Math.max(8, rowHeight(single.fontSize) * view.zoom / 2)}
+              stroke="none" fill="transparent">
+              <title>Arrastra hasta otra columna para relacionarlas</title>
+            </circle>
+          </g>
+        )
+      }))}
+      {overlay.row && (() => {
+        const b = toScreen(overlay.row, view)
+        return <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={4} strokeWidth={2.5} className="stroke-sun" />
       })()}
       {target && (() => {
         const b = toScreen(boundsOf(target, map), view, 5)

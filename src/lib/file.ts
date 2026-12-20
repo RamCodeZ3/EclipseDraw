@@ -1,4 +1,5 @@
-import type { Element, LinkElement, Point, ShapeElement } from '../types'
+import type { Column, Element, LinkElement, Point, ShapeElement } from '../types'
+import { isOperator } from './dbml'
 import { isColor } from './palette'
 import { isIcon, SHAPES } from './shapes'
 
@@ -16,6 +17,19 @@ const point = (v: unknown): v is Point =>
 const str = (v: unknown, max = 5000) => (typeof v === 'string' ? v.slice(0, max) : '')
 const within = (v: unknown, min: number, max: number, fallback: number) =>
   num(v) ? Math.min(max, Math.max(min, v)) : fallback
+
+function cleanColumns(raw: unknown): Column[] {
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((c): Column[] => {
+    if (!c || typeof c !== 'object' || typeof c.id !== 'string' || !str(c.name)) return []
+    const column: Column = { id: c.id, name: str(c.name, 80), type: str(c.type, 120) || 'varchar' }
+    if (c.pk === true) column.pk = true
+    if (c.notNull === true) column.notNull = true
+    if (c.unique === true) column.unique = true
+    if (c.extras) column.extras = str(c.extras)
+    return [column]
+  })
+}
 
 /** Reconstruye un elemento campo a campo; devuelve null si no es válido. */
 function cleanElement(raw: unknown): Element | null {
@@ -46,6 +60,10 @@ function cleanElement(raw: unknown): Element | null {
     }
     if (typeof r.startId === 'string') link.startId = r.startId
     if (typeof r.endId === 'string') link.endId = r.endId
+    if (isOperator(r.rel)) {
+      Object.assign(link, { rel: r.rel, arrow: false, startField: str(r.startField), endField: str(r.endField) })
+      if (r.extras) link.extras = str(r.extras)
+    }
     return link
   }
   if (!num(r.x) || !num(r.y) || !num(r.w) || !num(r.h) || r.w <= 0 || r.h <= 0) return null
@@ -56,6 +74,9 @@ function cleanElement(raw: unknown): Element | null {
       ...base, ...text, ...box, type: 'shape',
       kind: r.kind as ShapeElement['kind'], fill: isColor(r.fill) ? r.fill : 'paper',
       ...(r.bare === true && isIcon(r.kind as ShapeElement['kind']) ? { bare: true } : {}),
+      ...(r.kind === 'dbtable' ? { columns: cleanColumns(r.columns), schemaId: str(r.schemaId) } : {}),
+      ...(r.kind === 'schema' && r.code ? { code: str(r.code, 200_000) } : {}),
+      ...(r.extras ? { extras: str(r.extras, 100_000) } : {}),
     }
   }
   return null

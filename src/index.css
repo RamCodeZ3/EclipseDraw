@@ -9,6 +9,9 @@
   --text: #111113;
   --muted: #5f5f66;
   --danger: #c0271a;
+  --code-word: #8a5a00;
+  --code-string: #1c6b45;
+  --code-mark: #5a4bb0;
   color-scheme: light;
 }
 
@@ -21,6 +24,9 @@
   --text: #ffffff;
   --muted: #b1b1b8;
   --danger: #ff8a7a;
+  --code-word: #ffd21f;
+  --code-string: #9fd8a8;
+  --code-mark: #b9c4ff;
   color-scheme: dark;
 }
 
@@ -33,6 +39,9 @@
   --color-text: var(--text);
   --color-muted: var(--muted);
   --color-danger: var(--danger);
+  --color-code-word: var(--code-word);
+  --color-code-string: var(--code-string);
+  --color-code-mark: var(--code-mark);
   --color-sun: #ffd21f;
   --color-coal: #111113;
 }
@@ -73,6 +82,11 @@ button:not(:disabled) {
 
 .scroll::-webkit-scrollbar {
   width: 10px;
+  height: 10px;
+}
+
+.scroll::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 .scroll::-webkit-scrollbar-track {

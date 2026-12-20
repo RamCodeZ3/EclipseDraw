@@ -1,5 +1,6 @@
 import type { Box, ShapeElement, ShapeKind } from '../types'
 import { ICONS, type IconKind } from './icons'
+import { headHeight, tableSize } from './table'
 import { LINE_HEIGHT, wrapText } from './text'
 
 type ShapeInfo = {
@@ -97,6 +98,12 @@ export const SHAPES: Record<ShapeKind, ShapeInfo> = {
   routes: icon('Rutas', 'router navegacion paginas'),
   styles: icon('Estilos', 'css tailwind tema diseno'),
 
+  schema: {
+    label: 'Base de datos con tablas', w: 600, h: 260, text: 'Base de datos',
+    keywords: 'sql relacional er entidad relacion esquema dbml dbdiagram codigo',
+  },
+  dbtable: { label: 'Tabla suelta', w: 200, h: 130, keywords: 'sql columnas campos entidad', text: 'tabla' },
+
   user: { label: 'Usuario', w: 110, h: 130, keywords: 'persona cliente actor' },
   phone: { label: 'Teléfono', w: 170, h: 340, keywords: 'movil android ios iphone app' },
   tablet: { label: 'Tableta', w: 270, h: 360, keywords: 'ipad' },
@@ -115,6 +122,7 @@ export const SHAPES: Record<ShapeKind, ShapeInfo> = {
 export const CATEGORIES: { title: string; kinds: ShapeKind[] }[] = [
   { title: 'Básicas', kinds: ['rect', 'ellipse', 'diamond', 'triangle', 'hexagon', 'note', 'zone'] },
   { title: 'Flujo', kinds: ['terminator', 'inout', 'document', 'subprocess', 'manual', 'delay', 'connector'] },
+  { title: 'Base de datos', kinds: ['schema', 'dbtable'] },
   {
     title: 'Backend',
     kinds: ['server', 'database', 'queue', 'api', 'graphql', 'gateway', 'microservice', 'worker', 'cron', 'cache',
@@ -142,16 +150,19 @@ export const CATEGORIES: { title: string; kinds: ShapeKind[] }[] = [
 export const isIcon = (kind: ShapeKind): kind is IconKind => Object.hasOwn(ICONS, kind)
 
 /** Al moverlas se llevan lo que tienen dentro. */
-export const CONTAINERS: ReadonlySet<ShapeKind> = new Set(['zone', 'browser', 'phone', 'tablet', 'desktop', 'modal', 'card'])
+export const CONTAINERS: ReadonlySet<ShapeKind> = new Set(['zone', 'schema', 'browser', 'phone', 'tablet', 'desktop', 'modal', 'card'])
 
 /** Su texto va fuera del relleno, sobre el lienzo. */
-const OUTSIDE: ReadonlySet<ShapeKind> = new Set(['user', 'zone', 'checkbox', 'toggle'])
+const OUTSIDE: ReadonlySet<ShapeKind> = new Set(['user', 'zone', 'schema', 'checkbox', 'toggle'])
 export const isLabelOutside = (kind: ShapeKind) => isIcon(kind) || OUTSIDE.has(kind)
+
+/** Recuadros: solo cuentan su borde y su título; dentro se trabaja como en el lienzo. */
+export const isFrame = (kind: ShapeKind) => kind === 'zone' || kind === 'schema'
 
 /** La primera línea es el título; las demás, filas. Una línea "--" separa. */
 export const isRecord = (kind: ShapeKind) => kind === 'entity' || kind === 'class'
 
-const TOP_LEFT: ReadonlySet<ShapeKind> = new Set(['zone', 'entity', 'class', 'grid', 'list', 'chart', 'sidebar'])
+const TOP_LEFT: ReadonlySet<ShapeKind> = new Set(['zone', 'schema', 'entity', 'class', 'grid', 'list', 'chart', 'sidebar'])
 const MIDDLE_LEFT: ReadonlySet<ShapeKind> = new Set(['input', 'select', 'checkbox', 'toggle', 'navbar'])
 
 export function labelAlign(kind: ShapeKind): { left: boolean; top: boolean } {
@@ -230,6 +241,12 @@ export function shapePaths(kind: ShapeKind, w: number, h: number, fontSize = 18,
     case 'hexagon': {
       const c = Math.min(w * 0.18, h / 2)
       return [body(`M${c} 0H${w - c}L${w} ${h / 2}L${w - c} ${h}H${c}L0 ${h / 2}Z`)]
+    }
+    case 'schema':
+      return [body(roundRect(0, 0, w, h, 16))]
+    case 'dbtable': {
+      const t = Math.min(headHeight(fontSize), h * 0.4)
+      return [body(roundRect(0, 0, w, h, 10)), line(`M0 ${t}H${w}`)]
     }
     case 'zone':
       return [{ ...body(roundRect(0, 0, w, h, 16)), dashed: true }]
@@ -435,6 +452,7 @@ export function labelBox(kind: ShapeKind, w: number, h: number): Box {
     case 'subprocess': return { x: 20, y: 8, w: w - 40, h: h - 16 }
     case 'manual': return { x: pad, y: h * 0.26, w: w - pad * 2, h: h * 0.7 }
     case 'delay': return { x: pad, y: 8, w: w * 0.8, h: h - 16 }
+    case 'schema':
     case 'zone': return { x: 16, y: 10, w: w - 32, h: h - 20 }
     case 'entity':
     case 'class': return { x: 12, y: 6, w: w - 24, h: h - 22 }
@@ -472,6 +490,7 @@ export function labelBox(kind: ShapeKind, w: number, h: number): Box {
 
 /** Alto necesario para que el texto no se salga de la forma. */
 export function heightForText(el: ShapeElement): number {
+  if (el.kind === 'dbtable') return tableSize(el).h
   if (!el.text || el.bare) return el.h
   let h = el.h
   for (let i = 0; i < 40; i++) {

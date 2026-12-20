@@ -1,5 +1,5 @@
 import type { Element, LinkElement, Point, ShapeElement, ShapeKind, Style } from '../types'
-import { heightForText, SHAPES, withIconText } from './shapes'
+import { heightForText, isFrame, SHAPES, withIconText } from './shapes'
 
 export const newId = () => crypto.randomUUID().slice(0, 12)
 const newSeed = () => Math.floor(Math.random() * 2 ** 31) + 1
@@ -18,7 +18,7 @@ export function makeShape(kind: ShapeKind, at: Point, style: Style): ShapeElemen
   const el: ShapeElement = {
     ...base(style), type: 'shape', kind, w, h, x: at.x - w / 2, y: at.y - h / 2,
     // Una zona con relleno taparía lo que rodea.
-    fill: kind === 'zone' ? 'none' : style.fill, text, fontSize: style.fontSize,
+    fill: isFrame(kind) ? 'none' : style.fill, text, fontSize: style.fontSize,
   }
   const sized = withIconText({ ...el, h: heightForText(el) }, style.iconText)
   return { ...sized, y: at.y - sized.h / 2 }
@@ -44,6 +44,8 @@ export function cloneElements(elements: Element[], dx: number, dy: number): Elem
   return elements.map((el) => {
     const copy = { ...structuredClone(el), id: ids.get(el.id)!, seed: newSeed() }
     delete copy.locked
+    // Una tabla copiada sin su recuadro se queda con el que la rodee.
+    if (copy.type === 'shape' && copy.schemaId) copy.schemaId = ids.get(copy.schemaId)
     if (copy.groupId) {
       if (!groups.has(copy.groupId)) groups.set(copy.groupId, newId())
       copy.groupId = groups.get(copy.groupId)

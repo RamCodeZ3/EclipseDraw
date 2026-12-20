@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import type { Color, Element, Tool } from '../types'
 import { isIcon } from '../lib/shapes'
+import { guessRelation, isRelation, isTable, schemaOf } from '../lib/schema'
 import { FILLS, resolveColor, STROKES } from '../lib/palette'
 import { useEditor, type AlignTo } from '../store/editor.store'
 import ColorPicker from './ColorPicker'
@@ -86,7 +87,7 @@ export default function Properties() {
   const elements = useEditor((s) => s.elements)
   const tool = useEditor((s) => s.tool)
   const style = useEditor((s) => s.style)
-  const { setLocked, applyStyle, remove, duplicate, reorder, group, ungroup, align } = useEditor.getState()
+  const { change, editSchema, setLocked, applyStyle, remove, duplicate, reorder, group, ungroup, align } = useEditor.getState()
   const [openOnPhone, setOpenOnPhone] = useState(false)
 
   const picked = elements.filter((e) => selection.includes(e.id))
@@ -101,6 +102,19 @@ export default function Properties() {
   const link = picked.find((e) => e.type === 'link')
   const written = picked.find((e) => e.type !== 'draw')
   const icon = picked.find((e) => e.type === 'shape' && isIcon(e.kind))
+  const schema = schemaOf(elements, selection)
+  const relation = picked.length === 1 && isRelation(picked[0]) ? picked[0] : undefined
+  const setRelation = (kind: string) => {
+    if (!relation) return
+    const column = (table?: string, id?: string) => {
+      const t = elements.find((e) => e.id === table)
+      return isTable(t) ? t.columns?.find((c) => c.id === id) : undefined
+    }
+    const guess = guessRelation(column(relation.startId, relation.startField), column(relation.endId, relation.endField))
+    const core = kind === 'N' ? '<>' : kind === '1' ? guess.replace('-', '<') : '-'
+    const rel = relation.rel.replace(/<>|<|>|-/, core)
+    change((els) => els.map((e) => (e.id === relation.id ? { ...relation, rel } : e)))
+  }
   const sketchable = types.has('link') || (types.has('shape') && !noFill)
 
   if (locked) {
@@ -127,6 +141,17 @@ export default function Properties() {
       <aside aria-label="Propiedades"
         className={`${panel} pointer-events-auto flex max-h-[calc(100dvh-180px)] w-60 scroll flex-col gap-4 rounded-2xl py-4 pr-1.5 pl-4
           ${openOnPhone ? '' : 'max-md:hidden'}`}>
+        {schema && (
+          <fieldset>
+            <legend className="mb-2 text-sm text-muted">Editar</legend>
+            <div className="flex gap-1.5">
+              {([['code', 'Código'], ['mouse', 'Ratón']] as const).map(([mode, label]) => (
+                <button key={mode} type="button" onClick={() => editSchema(picked.length === 1 ? picked[0].id : schema, mode)}
+                  className="h-10 flex-1 rounded-[10px] bg-hover text-sm font-medium hover:bg-line">{label}</button>
+              ))}
+            </div>
+          </fieldset>
+        )}
         {types.has('shape') && !noFill && (
           <Swatches label="Relleno" colors={FILLS} value={shape?.fill ?? style.fill}
             onChange={(fill) => applyStyle({ fill })} />
@@ -147,7 +172,12 @@ export default function Properties() {
             options={[{ value: false, label: 'Limpio' }, { value: true, label: 'A mano' }]}
             onChange={(rough) => applyStyle({ rough })} />
         )}
-        {types.has('link') && (
+        {relation && (
+          <Segmented label="Relación" value={relation.rel.replace(/\?/g, '').replace('<>', 'N').replace(/[<>]/, '1')}
+            options={[{ value: '-', label: '1 a 1' }, { value: '1', label: '1 a N' }, { value: 'N', label: 'N a N' }]}
+            onChange={setRelation} />
+        )}
+        {types.has('link') && !picked.every(isRelation) && (
           <Segmented label="Recorrido" value={link?.route ?? style.route}
             options={[
               { value: 'elbow', label: 'Con codos', content: <CornerDownRight size={18} /> },
