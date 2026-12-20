@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Element, LinkElement, ShapeElement, TextElement } from '../types'
 import { linkPoints, midPoint, toMap } from '../lib/geometry'
 import { resolveColor, textOn } from '../lib/palette'
-import { labelBox } from '../lib/shapes'
+import { LABEL_OUTSIDE, labelAlign, labelBox } from '../lib/shapes'
 import { FONT, LINE_HEIGHT, textSize } from '../lib/text'
 import { useEditor } from '../store/editor.store'
 
@@ -34,9 +34,11 @@ function Editor({ el }: { el: Writable }) {
   }, [value])
 
   const place = position(el, elements, value)
-  const color = el.type === 'shape' && el.kind !== 'user'
+  const color = el.type === 'shape' && !LABEL_OUTSIDE.has(el.kind)
     ? textOn(el.fill, theme)
     : resolveColor(el.type === 'text' ? el.stroke : 'ink', theme)
+
+  const align = el.type === 'shape' ? labelAlign(el.kind) : { left: el.type === 'text', top: false }
 
   const save = () => {
     if (useEditor.getState().editingId === el.id) setText(el.id, value)
@@ -45,7 +47,7 @@ function Editor({ el }: { el: Writable }) {
   return (
     <div className="pointer-events-none absolute left-0 top-0 origin-top-left"
       style={{ transform: `translate(${current.x}px, ${current.y}px) scale(${current.zoom})` }}>
-      <div className="absolute flex items-center justify-center" style={place}>
+      <div className={`absolute flex justify-center ${align.top ? 'items-start' : 'items-center'}`} style={place}>
         <textarea
           ref={ref}
           aria-label="Texto"
@@ -62,7 +64,7 @@ function Editor({ el }: { el: Writable }) {
             }
           }}
           className={`pointer-events-auto block w-full resize-none overflow-hidden border-0 bg-transparent p-0 outline-none
-            ${el.type === 'text' ? 'whitespace-pre text-left' : 'text-center'}
+            ${el.type === 'text' ? 'whitespace-pre' : ''} ${align.left ? 'text-left' : 'text-center'}
             ${el.type === 'link' ? 'rounded bg-canvas' : ''}`}
           style={{ fontFamily: FONT, fontSize: el.fontSize, lineHeight: LINE_HEIGHT, color, caretColor: color }}
         />

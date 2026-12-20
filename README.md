@@ -6,7 +6,8 @@ Pizarra para dibujar diagramas y sistemas completos en un lienzo infinito. Funci
 
 ## Qué hace
 
-- **Formas básicas y de sistema:** cuadro, elipse, rombo, nota, servidor, base de datos, cola, nube, usuario y web.
+- **90 piezas con buscador:** básicas, flujo, backend, nube, frontend y app. También se encuentran por marca: "lambda", "s3", "redis".
+- **Zonas y pantallas** que se llevan lo que tienen dentro al moverlas.
 - **Conexiones que siguen a las formas:** dibuja una flecha de una a otra, o usa los botones + para crear la siguiente ya unida.
 - **Lápiz, texto, líneas y borrador.** Trazo limpio o a mano.
 - **Selección múltiple,** grupos, alineación, guías al mover, copiar y pegar, deshacer y rehacer.
@@ -38,6 +39,6 @@ pnpm build    # versión final en dist/
 | `src/hooks` | Gestos del lienzo y atajos de teclado |
 | `src/components` | Interfaz; `Scene.tsx` dibuja tanto el lienzo como lo exportado |
 
-Para añadir una forma: su nombre en `ShapeKind` (`src/types.ts`) y, en `src/lib/shapes.ts`, sus datos en `SHAPES`, sus trazos en `shapePaths` y su grupo (`BASIC` o `SYSTEM`).
+Para añadir una forma: su nombre en `ShapeKind` (`src/types.ts`) y, en `src/lib/shapes.ts`, sus datos en `SHAPES`, sus trazos en `shapePaths` y su grupo en `CATEGORIES`. Si basta con un icono de [Lucide](https://lucide.dev), añádelo en `scripts/icons.mjs` y ejecuta `node scripts/icons.mjs`.
 
 Hecho con React, TypeScript, Tailwind CSS, Zustand y Rough.js.

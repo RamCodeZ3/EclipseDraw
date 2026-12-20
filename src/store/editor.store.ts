@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { Box, Element, Point, ShapeElement, ShapeKind, Style, ThemeName, Tool, View } from '../types'
-import { boundsOf, boundsOfAll, center, intersects, linkPoints, moveElement, toMap } from '../lib/geometry'
+import { boundsOf, boundsOfAll, center, intersects, linkPoints, moveElement, toMap, withContents } from '../lib/geometry'
 import { cloneElements, DEFAULT_STYLE, makeLink, makeShape, makeText, newId } from '../lib/create'
 import { heightForText } from '../lib/shapes'
 import { textSize } from '../lib/text'
@@ -19,6 +19,8 @@ type Data = {
   selection: string[]
   tool: Tool
   style: Style
+  /** Colores guardados por la persona, el más nuevo al final. */
+  myColors: string[]
   view: View
   theme: ThemeName
   libraryOpen: boolean
@@ -52,6 +54,7 @@ type Actions = {
   ungroup: () => void
   align: (to: AlignTo) => void
   applyStyle: (patch: Partial<Style>) => void
+  saveColor: (hex: string) => void
   insertShape: (kind: ShapeKind, at?: Point) => void
   addConnected: (id: string, side: Side) => void
   startTextAt: (p: Point) => void
@@ -132,6 +135,7 @@ export const useEditor = create<EditorState>((set, get) => {
     selection: [],
     tool: 'select',
     style: DEFAULT_STYLE,
+    myColors: [],
     view: { x: 0, y: 0, zoom: 1 },
     theme: 'eclipse',
     libraryOpen: false,
@@ -186,7 +190,7 @@ export const useEditor = create<EditorState>((set, get) => {
       set({ tool: 'select' })
     },
     nudge: (dx, dy) => {
-      const ids = new Set(get().selection)
+      const ids = withContents(new Set(get().selection), get().elements)
       if (ids.size) get().change((els) => els.map((e) => (ids.has(e.id) ? moveElement(e, dx, dy) : e)))
     },
     reorder: (to) => {
@@ -234,6 +238,8 @@ export const useEditor = create<EditorState>((set, get) => {
       if (ids.size) get().change((els) => els.map((e) => (ids.has(e.id) ? styled(e, patch) : e)))
     },
 
+    saveColor: (hex) => set((s) => ({ myColors: [...s.myColors.filter((c) => c !== hex), hex].slice(-6) })),
+
     insertShape: (kind, at) => {
       const { elements, style } = get()
       const el = makeShape(kind, at ?? viewCenter(), style)
@@ -242,7 +248,8 @@ export const useEditor = create<EditorState>((set, get) => {
         el.x += 24
         el.y += 24
       }
-      get().change((els) => [...els, el], [el.id])
+      // Las zonas van detrás: rodean, no tapan.
+      get().change((els) => (kind === 'zone' ? [el, ...els] : [...els, el]), [el.id])
       set({ tool: 'select' })
     },
 
@@ -315,7 +322,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!box) return { view: { x: 0, y: 0, zoom: 1 } }
       // Margen para que ningún panel tape el dibujo.
       const wide = s.viewport.w >= 1024
-      const left = !wide ? 32 : s.libraryOpen ? 300 : 100
+      const left = !wide ? 32 : s.libraryOpen ? 332 : 100
       const right = wide ? 270 : 32
       const padY = 110
       const zoom = clampZoom(Math.min(

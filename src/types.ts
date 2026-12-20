@@ -1,9 +1,16 @@
+import type { IconKind } from './lib/icons'
+
 export type Point = { x: number; y: number }
 export type Box = { x: number; y: number; w: number; h: number }
 
 export type ShapeKind =
-  | 'rect' | 'ellipse' | 'diamond' | 'note'
-  | 'server' | 'database' | 'queue' | 'cloud' | 'user' | 'browser'
+  | 'rect' | 'ellipse' | 'diamond' | 'note' | 'triangle' | 'hexagon' | 'zone'
+  | 'terminator' | 'inout' | 'document' | 'subprocess' | 'manual' | 'delay' | 'connector'
+  | 'server' | 'database' | 'queue' | 'cloud' | 'user' | 'browser' | 'entity' | 'class'
+  | 'button' | 'input' | 'select' | 'checkbox' | 'toggle' | 'navbar' | 'sidebar' | 'card'
+  | 'modal' | 'tabs' | 'grid' | 'list' | 'image' | 'chart'
+  | 'phone' | 'tablet' | 'desktop' | 'tabbar'
+  | IconKind
 
 export type Tool =
   | 'select' | 'hand' | 'rect' | 'ellipse' | 'diamond'

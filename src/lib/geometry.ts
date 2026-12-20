@@ -1,4 +1,5 @@
 import type { Box, Element, LinkElement, Point, ShapeElement } from '../types'
+import { CONTAINERS } from './shapes'
 
 export type ElementMap = ReadonlyMap<string, Element>
 
@@ -49,7 +50,7 @@ function outlinePoint(shape: ShapeElement, toward: Point): Point {
   const rx = shape.w / 2 + GAP
   const ry = shape.h / 2 + GAP
   let t: number
-  if (shape.kind === 'ellipse') t = 1 / Math.hypot(dx / rx, dy / ry)
+  if (shape.kind === 'ellipse' || shape.kind === 'connector') t = 1 / Math.hypot(dx / rx, dy / ry)
   else if (shape.kind === 'diamond') t = 1 / (Math.abs(dx) / rx + Math.abs(dy) / ry)
   else t = 1 / Math.max(Math.abs(dx) / rx, Math.abs(dy) / ry)
   return { x: c.x + dx * t, y: c.y + dy * t }
@@ -186,10 +187,17 @@ function nearLine(p: Point, points: Point[], tolerance: number): boolean {
 
 export function insideShape(p: Point, el: ShapeElement, pad = 0): boolean {
   if (!inBox(p, el, pad)) return false
+  if (el.kind === 'zone') {
+    // Solo el borde y la franja del título: dentro se trabaja como en el lienzo.
+    const edge = 8 + pad
+    const inner = { x: el.x + edge, y: el.y + Math.max(edge, el.fontSize * 1.3 + 14), w: el.w - edge * 2, h: 0 }
+    inner.h = el.y + el.h - edge - inner.y
+    return inner.w <= 0 || inner.h <= 0 || !inBox(p, inner)
+  }
   const c = center(el)
   const nx = Math.abs(p.x - c.x) / (el.w / 2 + pad)
   const ny = Math.abs(p.y - c.y) / (el.h / 2 + pad)
-  if (el.kind === 'ellipse') return nx * nx + ny * ny <= 1
+  if (el.kind === 'ellipse' || el.kind === 'connector') return nx * nx + ny * ny <= 1
   if (el.kind === 'diamond') return nx + ny <= 1
   return true
 }
@@ -216,6 +224,17 @@ export function shapeAt(p: Point, elements: Element[], pad: number): ShapeElemen
     if (el.type === 'shape' && insideShape(p, el, pad)) return el
   }
   return undefined
+}
+
+/** Añade lo que está dentro de las zonas y pantallas elegidas, y por encima de ellas. */
+export function withContents(ids: ReadonlySet<string>, elements: Element[]): Set<string> {
+  const all = new Set(ids)
+  const map = toMap(elements)
+  elements.forEach((box, i) => {
+    if (!all.has(box.id) || box.type !== 'shape' || !CONTAINERS.has(box.kind)) return
+    for (const el of elements.slice(i + 1)) if (contains(box, boundsOf(el, map))) all.add(el.id)
+  })
+  return all
 }
 
 // --- Transformaciones -------------------------------------------------------

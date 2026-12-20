@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, ty
 import type { Box, Element, LinkElement, Point } from '../types'
 import {
   boundsOf, boundsOfAll, boxFrom, contains, distance, moveElement, scaleElement,
-  shapeAt, snapBox, toMap, topHit, type Guide,
+  shapeAt, snapBox, toMap, topHit, withContents, type Guide,
 } from '../lib/geometry'
 import { cloneElements, makeDraw, makeLink, makeShape } from '../lib/create'
 import { heightForText } from '../lib/shapes'
@@ -248,7 +248,7 @@ export function useGestures(ref: RefObject<HTMLElement | null>) {
       select([hit.id])
     }
     let base = editor().elements
-    let ids = new Set(editor().selection)
+    let ids = withContents(new Set(editor().selection), base)
     let moved = false
     let box: Box | null = null
     let others: Box[] = []

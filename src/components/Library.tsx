@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Search, Shapes, X } from 'lucide-react'
+import { ChevronRight, Search, Shapes, X } from 'lucide-react'
 import type { ShapeKind } from '../types'
-import { BASIC, SHAPES, shapePaths, SYSTEM } from '../lib/shapes'
+import { ICONS } from '../lib/icons'
+import { CATEGORIES, isIcon, SHAPES, shapePaths } from '../lib/shapes'
 import { useEditor } from '../store/editor.store'
 import { SHAPE_MIME } from './Canvas'
 import { IconButton, panel } from './ui'
@@ -10,40 +11,58 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').t
 
 /** Miniatura hecha con el mismo trazo que tendrá en el lienzo. */
 function Thumb({ kind }: { kind: ShapeKind }) {
+  const icon = isIcon(kind) ? ICONS[kind] : null
   const { w, h } = SHAPES[kind]
+  // El grosor se ajusta para que todas se vean igual de finas a tamaño miniatura.
+  const stroke = icon ? 1.7 : Math.max(w / 44, h / 28) * 1.7
+  const paths = icon ? [{ d: icon }] : shapePaths(kind, w, h)
   return (
-    <svg viewBox={`-6 -6 ${w + 12} ${h + 12}`} className="h-7 w-11" aria-hidden>
-      {shapePaths(kind, w, h).map((p, i) => (
-        <path key={i} d={p.d} fill="none" stroke="currentColor" strokeWidth={6} strokeLinejoin="round" strokeLinecap="round" />
+    <svg viewBox={icon ? '0 0 24 24' : `${-stroke} ${-stroke} ${w + stroke * 2} ${h + stroke * 2}`}
+      className="h-7 w-11 shrink-0" aria-hidden>
+      {paths.map((p, i) => (
+        <path key={i} d={p.d} fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinejoin="round" strokeLinecap="round" />
       ))}
     </svg>
   )
 }
 
-function Group({ title, kinds }: { title: string; kinds: ShapeKind[] }) {
+function Group({ title, kinds, open, onToggle }: {
+  title: string
+  kinds: ShapeKind[]
+  open: boolean
+  onToggle: () => void
+}) {
   const insertShape = useEditor((s) => s.insertShape)
-  if (!kinds.length) return null
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="text-sm text-muted">{title}</h2>
-      <div className="grid grid-cols-3 gap-1.5">
-        {kinds.map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            draggable
-            onDragStart={(e) => {
-              e.dataTransfer.setData(SHAPE_MIME, kind)
-              e.dataTransfer.effectAllowed = 'copy'
-            }}
-            onClick={() => insertShape(kind)}
-            className="flex h-[70px] flex-col items-center justify-center gap-1.5 rounded-[10px] bg-hover text-[13px] transition-colors hover:bg-line"
-          >
-            <Thumb kind={kind} />
-            {SHAPES[kind].label}
-          </button>
-        ))}
-      </div>
+    <section>
+      <h2>
+        <button type="button" aria-expanded={open} onClick={onToggle}
+          className="flex h-10 w-full items-center gap-2 rounded-[10px] px-2 text-left font-medium transition-colors hover:bg-hover">
+          <ChevronRight size={16} aria-hidden className={`transition-transform ${open ? 'rotate-90' : ''}`} />
+          <span className="flex-1">{title}</span>
+          <span className="text-sm text-muted">{kinds.length}</span>
+        </button>
+      </h2>
+      {open && (
+        <div className="grid grid-cols-3 gap-1.5 pt-1 pb-3">
+          {kinds.map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              draggable
+              onDragStart={(e) => {
+                e.dataTransfer.setData(SHAPE_MIME, kind)
+                e.dataTransfer.effectAllowed = 'copy'
+              }}
+              onClick={() => insertShape(kind)}
+              className="flex h-[76px] flex-col items-center justify-center gap-1 rounded-[10px] bg-hover px-0.5 text-center text-[12px] leading-tight transition-colors hover:bg-line"
+            >
+              <Thumb kind={kind} />
+              <span className="max-w-full wrap-break-word">{SHAPES[kind].label}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   )
 }
@@ -52,13 +71,20 @@ export default function Library() {
   const open = useEditor((s) => s.libraryOpen)
   const set = useEditor((s) => s.set)
   const [query, setQuery] = useState('')
-  const matches = useMemo(() => {
-    const q = plain(query.trim())
-    return (kinds: ShapeKind[]) =>
-      kinds.filter((k) => plain(`${SHAPES[k].label} ${SHAPES[k].keywords}`).includes(q))
+  const [openGroups, setOpenGroups] = useState<string[]>([CATEGORIES[0].title])
+  const searching = query.trim() !== ''
+  const groups = useMemo(() => {
+    const words = plain(query).split(/\s+/).filter(Boolean)
+    return CATEGORIES.map(({ title, kinds }) => ({
+      title,
+      kinds: kinds.filter((k) => {
+        const text = plain(`${title} ${SHAPES[k].label} ${SHAPES[k].keywords}`)
+        return words.every((w) => text.includes(w))
+      }),
+    })).filter((g) => g.kinds.length)
   }, [query])
-  const basic = matches(BASIC)
-  const system = matches(SYSTEM)
+  const toggle = (title: string) =>
+    setOpenGroups((now) => (now.includes(title) ? now.filter((t) => t !== title) : [...now, title]))
 
   return (
     <div className="pointer-events-none absolute top-[84px] left-4 flex flex-col items-start gap-2">
@@ -70,7 +96,7 @@ export default function Library() {
       </div>
       {open && (
         <aside id="formas" aria-label="Formas"
-          className={`${panel} pointer-events-auto flex max-h-[calc(100dvh-250px)] w-64 flex-col gap-4 overflow-auto rounded-2xl p-3.5`}>
+          className={`${panel} pointer-events-auto flex max-h-[calc(100dvh-250px)] w-72 flex-col gap-3 overflow-auto rounded-2xl p-3.5`}>
           <label className="flex h-11 shrink-0 items-center gap-2 rounded-[10px] border border-line px-3 text-muted focus-within:border-text">
             <Search size={18} aria-hidden />
             <input
@@ -82,12 +108,15 @@ export default function Library() {
               className="w-full min-w-0 bg-transparent text-[15px] text-text outline-none placeholder:text-muted"
             />
           </label>
-          <Group title="Básicas" kinds={basic} />
-          <Group title="Sistema" kinds={system} />
+          <div className="flex flex-col">
+            {groups.map((g) => (
+              <Group key={g.title} {...g} open={searching || openGroups.includes(g.title)} onToggle={() => toggle(g.title)} />
+            ))}
+          </div>
           <p className="text-sm text-muted">
-            {basic.length + system.length
+            {groups.length
               ? 'Arrastra una forma al lienzo o haz clic para ponerla en el centro.'
-              : 'Ninguna forma se llama así. Prueba con "servidor" o "cola".'}
+              : 'Ninguna forma se llama así. Prueba con "servidor", "lambda" o "botón".'}
           </p>
         </aside>
       )}

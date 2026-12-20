@@ -14,10 +14,11 @@ const base = (s: Style) => ({
 
 /** Forma de tamaño normal centrada en un punto. */
 export function makeShape(kind: ShapeKind, at: Point, style: Style): ShapeElement {
-  const { w, h } = SHAPES[kind]
+  const { w, h, text = '' } = SHAPES[kind]
   return {
     ...base(style), type: 'shape', kind, w, h, x: at.x - w / 2, y: at.y - h / 2,
-    fill: style.fill, text: '', fontSize: style.fontSize,
+    // Una zona con relleno taparía lo que rodea.
+    fill: kind === 'zone' ? 'none' : style.fill, text, fontSize: style.fontSize,
   }
 }
 
