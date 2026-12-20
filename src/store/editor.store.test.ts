@@ -1,7 +1,8 @@
 import { beforeEach, expect, it } from 'vitest'
-import type { LinkElement, ShapeElement } from '../types'
-import { intersects } from '../lib/geometry'
-import { pickElements, useEditor } from './editor.store'
+import { intersects } from '@/lib/geometry/boxes'
+import type { LinkElement, ShapeElement } from '@/types'
+import { useEditor } from './editor.store'
+import { pickElements } from './elements'
 
 const s = () => useEditor.getState()
 beforeEach(() => useEditor.setState({ elements: [], selection: [], past: [], future: [], editingId: null }))

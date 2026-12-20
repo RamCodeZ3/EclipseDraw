@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
-import { pickFile, saveFile } from '../lib/actions'
-import { copyImage, copyText, pasteText } from '../lib/clipboard'
-import { useEditor } from '../store/editor.store'
-import { TOOLS } from '../lib/tools'
-import type { DialogName } from '../components/Header'
+import type { DialogName } from '@/components/layout/Header'
+import { TOOLS } from '@/components/layout/tools'
+import { pickFile, saveFile } from '@/features/files/actions'
+import { copyImage, copyText, pasteText } from '@/features/files/clipboard'
+import { useEditor } from '@/store/editor.store'
 
 /** While typing, or with a dialog open, the keyboard doesn't belong to the canvas. */
 function isElsewhere(target: EventTarget | null) {

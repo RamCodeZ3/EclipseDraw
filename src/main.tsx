@@ -4,9 +4,9 @@ import '@fontsource-variable/gabarito'
 import '@fontsource/shantell-sans/latin-400.css'
 import '@fontsource/shantell-sans/latin-ext-400.css'
 import './index.css'
-import App from './App.tsx'
-import { clearMeasurements } from './lib/text.ts'
-import { startPersistence } from './store/persist.ts'
+import { clearMeasurements } from '@/lib/text'
+import { startPersistence } from '@/store/persist'
+import App from './App'
 
 startPersistence()
 

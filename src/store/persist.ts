@@ -1,7 +1,7 @@
-import { cleanElements } from '../lib/file'
-import { isColor } from '../lib/palette'
-import { DEFAULT_STYLE } from '../lib/create'
-import { clampZoom, useEditor, type EditorState } from './editor.store'
+import { cleanElements } from '@/features/files/drawingFile'
+import { isColor } from '@/features/style/palette'
+import { DEFAULT_STYLE } from '@/lib/create'
+import { clampZoom, type EditorState, useEditor } from './editor.store'
 
 const KEY = 'eclipsedraw'
 

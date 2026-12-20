@@ -1,5 +1,6 @@
-import type { Element, LinkElement, Point, ShapeElement, ShapeKind, Style } from '../types'
-import { heightForText, isFrame, SHAPES, withIconText } from './shapes'
+import { isFrame, SHAPES } from '@/features/shapes/catalog'
+import { heightForText, withIconText } from '@/features/shapes/labels'
+import type { Element, LinkElement, Point, ShapeElement, ShapeKind, Style } from '@/types'
 
 export const newId = () => crypto.randomUUID().slice(0, 12)
 const newSeed = () => Math.floor(Math.random() * 2 ** 31) + 1

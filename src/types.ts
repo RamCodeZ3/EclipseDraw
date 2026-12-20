@@ -1,5 +1,5 @@
-import type { ColumnSpec } from './lib/dbml'
-import type { IconKind } from './lib/icons'
+import type { ColumnSpec } from '@/features/database/dbml'
+import type { IconKind } from '@/features/shapes/icons'
 
 export type Point = { x: number; y: number }
 export type Box = { x: number; y: number; w: number; h: number }
