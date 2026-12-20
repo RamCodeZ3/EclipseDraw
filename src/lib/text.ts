@@ -19,7 +19,7 @@ export function measure(text: string, fontSize: number): number {
   return width
 }
 
-/** Las medidas tomadas antes de cargar la fuente no sirven. */
+/** Measurements taken before the font loads are useless. */
 export const clearMeasurements = () => cache.clear()
 
 export function wrapText(text: string, maxWidth: number, fontSize: number): string[] {
@@ -33,7 +33,7 @@ export function wrapText(text: string, maxWidth: number, fontSize: number): stri
         continue
       }
       if (line) lines.push(line)
-      // Una palabra más ancha que la caja se parte.
+      // A word wider than the box is split.
       while (word.length > 1 && measure(word, fontSize) > maxWidth) {
         let n = word.length - 1
         while (n > 1 && measure(word.slice(0, n), fontSize) > maxWidth) n--

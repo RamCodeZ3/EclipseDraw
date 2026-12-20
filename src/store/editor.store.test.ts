@@ -1,12 +1,13 @@
 import { beforeEach, expect, it } from 'vitest'
-import type { LinkElement, ShapeElement } from '../types'
-import { intersects } from '../lib/geometry'
-import { pickElements, useEditor } from './editor.store'
+import { intersects } from '@/lib/geometry/boxes'
+import type { LinkElement, ShapeElement } from '@/types'
+import { useEditor } from './editor.store'
+import { pickElements } from './elements'
 
 const s = () => useEditor.getState()
 beforeEach(() => useEditor.setState({ elements: [], selection: [], past: [], future: [], editingId: null }))
 
-it('el botón + crea una forma unida y se deshace en un paso', () => {
+it('the + button creates a connected shape and is undone in one step', () => {
   s().insertShape('rect', { x: 0, y: 0 })
   const first = s().elements[0]
   s().addConnected(first.id, 'right')
@@ -19,7 +20,7 @@ it('el botón + crea una forma unida y se deshace en un paso', () => {
   expect(s().elements).toHaveLength(3)
 })
 
-it('dos + seguidos no ponen una forma encima de otra', () => {
+it('using + twice doesn\'t stack one shape on the other', () => {
   s().insertShape('rect', { x: 0, y: 0 })
   const id = s().elements[0].id
   s().addConnected(id, 'right')
@@ -28,7 +29,7 @@ it('dos + seguidos no ponen una forma encima de otra', () => {
   expect(new Set(ys.slice(1)).size).toBe(2)
 })
 
-it('borrar una forma deja suelta su flecha', () => {
+it('deleting a shape leaves its arrow loose', () => {
   s().insertShape('rect', { x: 0, y: 0 })
   const id = s().elements[0].id
   s().addConnected(id, 'right')
@@ -38,21 +39,21 @@ it('borrar una forma deja suelta su flecha', () => {
   expect(link.start.x).toBeGreaterThan(0)
 })
 
-it('un texto vacío no deja rastro', () => {
+it('an empty text leaves no trace', () => {
   s().startTextAt({ x: 0, y: 0 })
   s().setText(s().editingId!, '  ')
   expect(s().elements).toHaveLength(0)
   expect(s().past).toHaveLength(0)
 })
 
-it('un texto largo hace crecer la forma', () => {
+it('long text makes the shape grow', () => {
   s().insertShape('rect', { x: 0, y: 0 })
   const { id } = s().elements[0]
-  s().setText(id, 'una descripción bastante larga '.repeat(8))
+  s().setText(id, 'a rather long description '.repeat(8))
   expect((s().elements[0] as ShapeElement).h).toBeGreaterThan(80)
 })
 
-it('seleccionar un elemento selecciona su grupo', () => {
+it('selecting an element selects its group', () => {
   s().insertShape('rect', { x: 0, y: 0 })
   s().insertShape('rect', { x: 400, y: 0 })
   s().selectAll()
@@ -61,7 +62,7 @@ it('seleccionar un elemento selecciona su grupo', () => {
   expect(s().selection).toHaveLength(2)
 })
 
-it('una flecha copiada sin sus formas queda donde se ve', () => {
+it('an arrow copied without its shapes stays where it is seen', () => {
   s().insertShape('rect', { x: 0, y: 0 })
   s().addConnected(s().elements[0].id, 'right')
   s().selectAll()
@@ -72,7 +73,7 @@ it('una flecha copiada sin sus formas queda donde se ve', () => {
   expect(copy.start.y).toBe(500)
 })
 
-it('lo bloqueado no se mueve, ni cambia, ni se borra, y su copia sale libre', () => {
+it('locked elements don\'t move, change or get deleted, and copies come out unlocked', () => {
   s().insertShape('rect', { x: 0, y: 0 })
   s().setLocked(true)
   const before = s().elements
@@ -91,7 +92,7 @@ it('lo bloqueado no se mueve, ni cambia, ni se borra, y su copia sale libre', ()
   expect(s().elements).toHaveLength(1)
 })
 
-it('sube y baja de capa de una en una', () => {
+it('moves up and down one layer at a time', () => {
   for (const x of [0, 300, 600]) s().insertShape('rect', { x, y: 0 })
   const [a, b, c] = s().elements.map((e) => e.id)
   const order = () => s().elements.map((e) => e.id)
@@ -106,7 +107,7 @@ it('sube y baja de capa de una en una', () => {
   expect(order()).toEqual([a, b, c])
 })
 
-it('las piezas añadidas con clic no se tapan', () => {
+it('shapes added with a click don\'t overlap', () => {
   for (let i = 0; i < 12; i++) s().insertShape('api')
   const shapes = s().elements as ShapeElement[]
   for (const a of shapes) {
@@ -116,7 +117,7 @@ it('las piezas añadidas con clic no se tapan', () => {
   }
 })
 
-it('un icono sin texto queda en el mismo sitio y lo recupera', () => {
+it('an icon without text stays in place and gets its text back', () => {
   s().applyStyle({ iconText: true })
   s().insertShape('api', { x: 0, y: 0 })
   const icon = () => s().elements[0] as ShapeElement
@@ -126,7 +127,7 @@ it('un icono sin texto queda en el mismo sitio y lo recupera', () => {
   expect(icon().w).toBe(icon().h)
   expect(icon().x + icon().w / 2).toBeCloseTo(before.x + before.w / 2)
   expect(icon().y).toBeCloseTo(before.y)
-  // Los siguientes salen igual, como pasa con el color.
+  // The next ones come out the same, just like color does.
   s().insertShape('cdn')
   expect((s().elements[1] as ShapeElement).bare).toBe(true)
   s().select([before.id])

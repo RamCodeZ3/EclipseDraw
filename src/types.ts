@@ -1,5 +1,5 @@
-import type { ColumnSpec } from './lib/dbml'
-import type { IconKind } from './lib/icons'
+import type { ColumnSpec } from '@/features/database/dbml'
+import type { IconKind } from '@/features/shapes/icons'
 
 export type Point = { x: number; y: number }
 export type Box = { x: number; y: number; w: number; h: number }
@@ -18,11 +18,11 @@ export type Tool =
   | 'select' | 'hand' | 'rect' | 'ellipse' | 'diamond'
   | 'arrow' | 'line' | 'pen' | 'text' | 'eraser'
 
-export type ThemeName = 'eclipse' | 'dia'
+export type ThemeName = 'dark' | 'light'
 
 /**
- * Un color es un hexadecimal o un nombre de la paleta. Los nombres cambian
- * con el tema, así un dibujo hecho en oscuro se lee igual de bien en claro.
+ * A color is a hex value or a palette name. Names change with the theme, so a
+ * drawing made in dark mode reads just as well in light mode.
  */
 export type Color = string
 
@@ -33,7 +33,7 @@ export type Style = {
   rough: boolean
   fontSize: number
   route: 'straight' | 'elbow'
-  /** Si los iconos llevan su nombre debajo. */
+  /** Whether icons carry their name below. */
   iconText: boolean
 }
 
@@ -44,11 +44,11 @@ type Base = {
   rough: boolean
   seed: number
   groupId?: string
-  /** Bloqueado: se puede elegir y copiar, pero no cambiar. */
+  /** Locked: can be selected and copied, but not changed. */
   locked?: boolean
 }
 
-/** Columna de una tabla de base de datos. */
+/** Column of a database table. */
 export type Column = ColumnSpec & { id: string }
 
 export type ShapeElement = Base & Box & {
@@ -57,14 +57,14 @@ export type ShapeElement = Base & Box & {
   fill: Color
   text: string
   fontSize: number
-  /** Icono sin su texto: el texto se guarda por si vuelve a mostrarse. */
+  /** Icon without its text, which is kept in case it is shown again. */
   bare?: boolean
-  /** Tabla (`dbtable`): sus columnas y el recuadro al que pertenece. */
+  /** Table (`dbtable`): its columns and the frame it belongs to. */
   columns?: Column[]
   schemaId?: string
-  /** Recuadro (`schema`): el código tal como se escribió, con sus comentarios. */
+  /** Frame (`schema`): the code as it was written, comments included. */
   code?: string
-  /** Partes del código que se conservan pero no se dibujan. */
+  /** Parts of the code that are kept but not drawn. */
   extras?: string
 }
 
@@ -72,11 +72,11 @@ export type LinkElement = Base & {
   type: 'link'
   start: Point
   end: Point
-  /** Forma a la que está unido cada extremo. */
+  /** Shape each end is attached to. */
   startId?: string
   endId?: string
   arrow: boolean
-  /** Relación entre columnas: operador de DBML y columna de cada extremo. */
+  /** Relation between columns: DBML operator and the column at each end. */
   rel?: string
   startField?: string
   endField?: string

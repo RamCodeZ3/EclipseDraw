@@ -1,5 +1,6 @@
-import type { Element, LinkElement, Point, ShapeElement, ShapeKind, Style } from '../types'
-import { heightForText, isFrame, SHAPES, withIconText } from './shapes'
+import { isFrame, SHAPES } from '@/features/shapes/catalog'
+import { heightForText, withIconText } from '@/features/shapes/labels'
+import type { Element, LinkElement, Point, ShapeElement, ShapeKind, Style } from '@/types'
 
 export const newId = () => crypto.randomUUID().slice(0, 12)
 const newSeed = () => Math.floor(Math.random() * 2 ** 31) + 1
@@ -12,12 +13,12 @@ const base = (s: Style) => ({
   id: newId(), seed: newSeed(), stroke: s.stroke, strokeWidth: s.strokeWidth, rough: s.rough,
 })
 
-/** Forma de tamaño normal centrada en un punto. */
+/** Shape at its default size, centered on a point. */
 export function makeShape(kind: ShapeKind, at: Point, style: Style): ShapeElement {
   const { w, h, text = '' } = SHAPES[kind]
   const el: ShapeElement = {
     ...base(style), type: 'shape', kind, w, h, x: at.x - w / 2, y: at.y - h / 2,
-    // Una zona con relleno taparía lo que rodea.
+    // A filled zone would hide what it surrounds.
     fill: isFrame(kind) ? 'none' : style.fill, text, fontSize: style.fontSize,
   }
   const sized = withIconText({ ...el, h: heightForText(el) }, style.iconText)
@@ -37,14 +38,14 @@ export const makeText = (text: string, p: Point, size: { w: number; h: number },
   ...base(style), type: 'text', text, fontSize: style.fontSize, x: p.x, y: p.y, ...size,
 })
 
-/** Copias con ids nuevos que conservan las uniones y grupos entre ellas. */
+/** Copies with new ids that keep the links and groups among them. */
 export function cloneElements(elements: Element[], dx: number, dy: number): Element[] {
   const ids = new Map(elements.map((e) => [e.id, newId()]))
   const groups = new Map<string, string>()
   return elements.map((el) => {
     const copy = { ...structuredClone(el), id: ids.get(el.id)!, seed: newSeed() }
     delete copy.locked
-    // Una tabla copiada sin su recuadro se queda con el que la rodee.
+    // A table copied without its frame joins whichever one surrounds it.
     if (copy.type === 'shape' && copy.schemaId) copy.schemaId = ids.get(copy.schemaId)
     if (copy.groupId) {
       if (!groups.has(copy.groupId)) groups.set(copy.groupId, newId())

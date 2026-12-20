@@ -1,46 +1,35 @@
-<p align="center"><img src="public/logo.svg" width="96" alt="EclipseDraw" /></p>
+<p align="center">
+  <img src="docs/banner.png" alt="EclipseDraw: draw the whole system. A diagram of an online shop, with its services and its database, on a dark canvas." />
+</p>
 
 # EclipseDraw
 
-Pizarra para dibujar diagramas y sistemas completos en un lienzo infinito. Funciona en el navegador, sin cuenta ni servidor.
+EclipseDraw is a whiteboard for drawing diagrams and complete systems. Open it in your browser and start drawing: there is no account to create.
 
-## Qué hace
+Use it to plan an app, explain how something works, design a database or just get an idea out of your head.
 
-- **90 piezas con buscador:** básicas, flujo, backend, nube, frontend y app. También se encuentran por marca: "lambda", "s3", "redis".
-- **Zonas y pantallas** que se llevan lo que tienen dentro al moverlas.
-- **Conexiones que siguen a las formas:** dibuja una flecha de una a otra, o usa los botones + para crear la siguiente ya unida.
-- **Lápiz, texto, líneas y borrador.** Trazo limpio o a mano.
-- **Selección múltiple,** grupos, alineación, guías al mover, copiar y pegar, deshacer y rehacer.
-- **Bases de datos relacionales:** tablas, columnas y relaciones editables con código [DBML](https://dbml.dbdiagram.io/docs) (el de dbdiagram.io) o escribiendo directamente sobre cada tabla.
-- **Bloquear elementos** y menú de clic derecho con capas, copiar como PNG o SVG y más.
-- **Tema oscuro y claro.** Los dibujos se adaptan al cambiar.
-- **Exporta a PNG o SVG,** con o sin fondo, todo o solo la selección.
-- **Todo en tu equipo:** guardado automático en el navegador y archivos `.eclipsedraw` (JSON) que eliges dónde poner. No se envía nada a ningún servidor.
+## What you can do
 
-Pulsa `?` en la app para ver los atajos.
+**Draw any system.** Pick from more than 90 shapes for servers, cloud services, screens, flows and everyday diagrams. Search them by name, or by brand: "redis", "lambda" and "stripe" all work.
 
-## Desarrollo
+**Connect ideas.** Draw an arrow from one shape to another and it stays attached when you move them. The + buttons around a shape add the next one, already connected.
 
-Necesitas Node 22.12 o superior y [pnpm](https://pnpm.io).
+**Design databases.** Start with two sample tables, then click any name or type to change it. Drag from one column to another to relate them. If you prefer writing, edit the same tables as code.
 
-```bash
-pnpm install
-pnpm dev      # servidor local
-pnpm test     # pruebas
-pnpm lint
-pnpm build    # versión final en dist/
-```
+**Make it yours.** Choose clean or hand-drawn strokes, your own colors, and a dark or light canvas.
 
-## Organización
+**Share the result.** Export the whole drawing, or only a part of it, as PNG or SVG, with or without a background. You can also copy it and paste it straight into a chat or a document.
 
-| Carpeta | Contenido |
-|---|---|
-| `src/types.ts` | Modelo de los elementos del dibujo |
-| `src/lib` | Geometría, formas, texto, colores, archivos y exportación |
-| `src/store` | Estado (Zustand), historial y guardado automático |
-| `src/hooks` | Gestos del lienzo y atajos de teclado |
-| `src/components` | Interfaz; `Scene.tsx` dibuja tanto el lienzo como lo exportado |
+## Your drawings stay with you
 
-Para añadir una forma: su nombre en `ShapeKind` (`src/types.ts`) y, en `src/lib/shapes.ts`, sus datos en `SHAPES`, sus trazos en `shapePaths` y su grupo en `CATEGORIES`. Si basta con un icono de [Lucide](https://lucide.dev), añádelo en `scripts/icons.mjs` y ejecuta `node scripts/icons.mjs`.
+Your work is saved in your browser as you draw. You can also save it as a file on your computer and open it again whenever you want. Nothing is uploaded.
 
-Hecho con React, TypeScript, Tailwind CSS, Zustand y Rough.js.
+## Good to know
+
+- Double-click anywhere to write.
+- Right-click to copy, reorder, duplicate or lock.
+- Press `?` to see every shortcut.
+
+## License
+
+EclipseDraw is free software under the [GNU General Public License v3.0](LICENSE). Copyright © 2025 Aram Musset.

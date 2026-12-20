@@ -1,7 +1,7 @@
-import { cleanElements } from '../lib/file'
-import { isColor } from '../lib/palette'
-import { DEFAULT_STYLE } from '../lib/create'
-import { clampZoom, useEditor, type EditorState } from './editor.store'
+import { cleanElements } from '@/features/files/drawingFile'
+import { isColor } from '@/features/style/palette'
+import { DEFAULT_STYLE } from '@/lib/create'
+import { clampZoom, type EditorState, useEditor } from './editor.store'
 
 const KEY = 'eclipsedraw'
 
@@ -17,22 +17,22 @@ function restore() {
     if (!data) return
     const view = data.view
     useEditor.setState({
-      name: typeof data.name === 'string' ? data.name : 'Sin título',
+      name: typeof data.name === 'string' ? data.name : 'Untitled',
       elements: cleanElements(data.elements),
       ...(view && [view.x, view.y, view.zoom].every(Number.isFinite)
         ? { view: { x: view.x, y: view.y, zoom: clampZoom(view.zoom) } } : {}),
-      theme: data.theme === 'dia' ? 'dia' : 'eclipse',
+      theme: data.theme === 'light' || data.theme === 'dia' ? 'light' : 'dark',
       style: { ...DEFAULT_STYLE, ...data.style },
       libraryOpen: data.libraryOpen === true,
       exportBackground: data.exportBackground !== false,
       myColors: Array.isArray(data.myColors) ? data.myColors.filter(isColor).slice(-6) : [],
     })
   } catch {
-    // Datos ilegibles: se empieza con el lienzo vacío.
+    // Unreadable data: start with an empty canvas.
   }
 }
 
-/** Recupera el último dibujo y guarda cada cambio en el navegador. */
+/** Restores the last drawing and saves every change in the browser. */
 export function startPersistence() {
   restore()
   document.documentElement.dataset.theme = useEditor.getState().theme
@@ -48,7 +48,7 @@ export function startPersistence() {
       warned = false
     } catch {
       if (!warned) {
-        useEditor.setState({ notice: 'El navegador no tiene espacio para guardar. Usa Menú > Guardar archivo.' })
+        useEditor.setState({ notice: 'The browser has no space left to save. Use Menu > Save file.' })
       }
       warned = true
     }

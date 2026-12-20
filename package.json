@@ -2,11 +2,14 @@
   "name": "eclipsedraw",
   "private": true,
   "version": "0.1.0",
+  "description": "Draw diagrams and complete systems on an infinite canvas.",
+  "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "icons": "node scripts/icons.mjs",
     "preview": "vite preview",
     "test": "vitest run"
   },
