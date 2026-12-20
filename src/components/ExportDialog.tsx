@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { Copy, Download } from 'lucide-react'
 import type { ThemeName } from '../types'
 import { download, fileName } from '../lib/actions'
-import { pngBlob, svgBlob } from '../lib/export'
+import { clipboardImage, pngBlob, svgBlob } from '../lib/export'
 import { CANVAS_COLOR } from '../lib/palette'
 import { pickElements, useEditor } from '../store/editor.store'
 import Drawing from './Drawing'
@@ -44,7 +44,7 @@ export default function ExportDialog({ onClose }: { onClose: () => void }) {
     return 'Imagen descargada.'
   })
   const copy = () => run(async (node) => {
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob(node, scale) })])
+    await navigator.clipboard.write([clipboardImage(node, format, scale)])
     return 'Imagen copiada. Ya puedes pegarla.'
   })
 
@@ -60,19 +60,18 @@ export default function ExportDialog({ onClose }: { onClose: () => void }) {
             options={[{ value: true, label: 'Con fondo' }, { value: false, label: 'Sin fondo' }]} />
           <Segmented label="Colores" value={theme} onChange={setTheme}
             options={[{ value: 'eclipse', label: 'Oscuro' }, { value: 'dia', label: 'Claro' }]} />
-          {!background && (
-            <p className="-mt-1 text-sm text-muted">
-              {theme === 'eclipse'
+          {/* Siempre ocupa lo mismo: al cambiar opciones el diálogo no salta. */}
+          <p className="-mt-1 min-h-10 text-sm leading-5 text-muted">
+            {background
+              ? 'La imagen lleva el color del lienzo detrás.'
+              : theme === 'eclipse'
                 ? 'Trazos blancos: para ponerla sobre fondos oscuros.'
                 : 'Trazos negros: para ponerla sobre fondos claros.'}
-            </p>
-          )}
+          </p>
           <Segmented label="Formato" value={format} onChange={setFormat}
             options={[{ value: 'png', label: 'PNG' }, { value: 'svg', label: 'SVG' }]} />
-          {format === 'png' && (
-            <Segmented label="Tamaño" value={scale} onChange={setScale}
-              options={[1, 2, 3].map((n) => ({ value: n, label: `${n}x` }))} />
-          )}
+          <Segmented label="Tamaño" value={scale} onChange={setScale} disabled={format === 'svg'}
+            options={[1, 2, 3].map((n) => ({ value: n, label: `${n}x` }))} />
           {selection.length > 0 && (
             <Segmented label="Qué exportar" value={onlySelected} onChange={setOnlySelected}
               options={[{ value: false, label: 'Todo' }, { value: true, label: 'Selección' }]} />
@@ -82,12 +81,10 @@ export default function ExportDialog({ onClose }: { onClose: () => void }) {
               className="flex h-11 flex-1 items-center justify-center gap-2 rounded-[10px] bg-sun px-4 font-semibold text-coal enabled:hover:opacity-85 disabled:opacity-50">
               <Download size={18} aria-hidden /> Descargar
             </button>
-            {format === 'png' && (
-              <button type="button" disabled={working} onClick={copy}
-                className="flex h-11 items-center justify-center gap-2 rounded-[10px] bg-hover px-4 font-medium enabled:hover:bg-line disabled:opacity-50">
-                <Copy size={18} aria-hidden /> Copiar
-              </button>
-            )}
+            <button type="button" disabled={working} onClick={copy}
+              className="flex h-11 items-center justify-center gap-2 rounded-[10px] bg-hover px-4 font-medium enabled:hover:bg-line disabled:opacity-50">
+              <Copy size={18} aria-hidden /> Copiar
+            </button>
           </div>
         </div>
       </div>

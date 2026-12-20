@@ -22,14 +22,15 @@ export function IconButton({ label, active, className = '', children, ...rest }:
 
 type Option<T> = { value: T; label: string; content?: ReactNode }
 
-export function Segmented<T extends string | number | boolean>({ label, value, options, onChange }: {
+export function Segmented<T extends string | number | boolean>({ label, value, options, onChange, disabled }: {
+  disabled?: boolean
   label: string
   value: T
   options: Option<T>[]
   onChange: (value: T) => void
 }) {
   return (
-    <fieldset className="flex flex-col gap-2">
+    <fieldset disabled={disabled} className="transition-opacity disabled:opacity-35">
       <legend className="mb-2 text-sm text-muted">{label}</legend>
       <div className="flex gap-1.5">
         {options.map((o) => (
@@ -41,7 +42,7 @@ export function Segmented<T extends string | number | boolean>({ label, value, o
             title={o.content ? o.label : undefined}
             onClick={() => onChange(o.value)}
             className={`flex h-10 flex-1 items-center justify-center rounded-[10px] px-2 text-sm font-medium transition-colors
-              ${o.value === value ? 'bg-text text-canvas' : 'bg-hover hover:bg-line'}`}
+              ${o.value === value ? 'bg-text text-canvas' : 'bg-hover enabled:hover:bg-line'}`}
           >
             {o.content ?? o.label}
           </button>
@@ -72,9 +73,12 @@ export function Dialog({ title, onClose, children, wide }: {
         onClose()
       }}
       onPointerDown={(e) => {
-        if (e.target === e.currentTarget) onClose()
+        // Por posición: la barra de scroll también es parte del diálogo.
+        const box = e.currentTarget.getBoundingClientRect()
+        const inside = e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom
+        if (!inside) onClose()
       }}
-      className={`${panel} m-auto max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] overflow-auto rounded-2xl p-0
+      className={`${panel} m-auto max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] scroll rounded-2xl p-0
         ${wide ? 'max-w-3xl' : 'max-w-lg'}`}
     >
       <div className="flex flex-col gap-5 p-5">

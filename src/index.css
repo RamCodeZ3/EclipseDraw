@@ -64,6 +64,39 @@ button:not(:disabled) {
   }
 }
 
+/* Scroll propio: fino, redondeado y con su hueco reservado para que nada se mueva. */
+.scroll {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.scroll::-webkit-scrollbar {
+  width: 10px;
+}
+
+.scroll::-webkit-scrollbar-track {
+  margin-block: 12px;
+  background: transparent;
+}
+
+.scroll::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--muted) 45%, transparent) padding-box;
+}
+
+.scroll::-webkit-scrollbar-thumb:hover {
+  background: #ffd21f padding-box;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--muted) transparent;
+  }
+}
+
 .hue {
   background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
 }

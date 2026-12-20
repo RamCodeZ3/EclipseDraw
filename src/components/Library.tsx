@@ -96,7 +96,7 @@ export default function Library() {
       </div>
       {open && (
         <aside id="formas" aria-label="Formas"
-          className={`${panel} pointer-events-auto flex max-h-[calc(100dvh-250px)] w-72 flex-col gap-3 overflow-auto rounded-2xl p-3.5`}>
+          className={`${panel} pointer-events-auto flex max-h-[calc(100dvh-250px)] w-72 scroll flex-col gap-3 rounded-2xl py-3.5 pr-1 pl-3.5`}>
           <label className="flex h-11 shrink-0 items-center gap-2 rounded-[10px] border border-line px-3 text-muted focus-within:border-text">
             <Search size={18} aria-hidden />
             <input

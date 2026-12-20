@@ -44,3 +44,10 @@ export async function pngBlob(svg: SVGSVGElement, scale: number): Promise<Blob> 
     URL.revokeObjectURL(url)
   }
 }
+
+/** La imagen lista para el portapapeles. El SVG va como texto, que es como lo leen los editores. */
+export function clipboardImage(svg: SVGSVGElement, format: 'png' | 'svg', scale: number): ClipboardItem {
+  if (format === 'png') return new ClipboardItem({ 'image/png': pngBlob(svg, scale) })
+  const text = svgBlob(svg).then(async (b) => new Blob([await b.text()], { type: 'text/plain' }))
+  return new ClipboardItem({ 'text/plain': text })
+}

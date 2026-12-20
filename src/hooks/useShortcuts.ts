@@ -33,8 +33,8 @@ export function useShortcuts(openDialog: (d: DialogName) => void) {
           case 'l': if (e.shiftKey && s.selection.length) {
             run(() => s.setLocked(!s.elements.every((x) => x.locked || !s.selection.includes(x.id))))
           } return
-          case 's': return run(() => s.elements.length && saveFile())
-          case 'o': return run(pickFile)
+          case 's': return run(() => s.elements.length && void saveFile(e.shiftKey))
+          case 'o': return run(() => void pickFile())
           case 'e': if (e.shiftKey) run(() => s.elements.length && openDialog('export')); return
           case '+': case '=': return run(() => s.zoomTo(s.view.zoom * 1.2))
           case '-': return run(() => s.zoomTo(s.view.zoom / 1.2))

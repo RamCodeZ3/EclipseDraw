@@ -1,17 +1,23 @@
-import { useEffect, useRef, useState } from 'react'
-import { Download, FolderOpen, Keyboard, Menu, Save, Trash2, type LucideIcon } from 'lucide-react'
-import { pickFile, saveFile } from '../lib/actions'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Download, FolderOpen, Keyboard, Maximize, Menu, Minimize, Save, SaveAll, Trash2, type LucideIcon } from 'lucide-react'
+import { clearCanvas, pickFile, saveFile, toggleFullscreen } from '../lib/actions'
 import { useEditor } from '../store/editor.store'
 import Logo from './Logo'
 import { IconButton, panel } from './ui'
 
 export type DialogName = 'export' | 'help'
 
+function onFullscreenChange(callback: () => void) {
+  document.addEventListener('fullscreenchange', callback)
+  return () => document.removeEventListener('fullscreenchange', callback)
+}
+
 export default function Header({ openDialog }: { openDialog: (d: DialogName) => void }) {
   const name = useEditor((s) => s.name)
   const theme = useEditor((s) => s.theme)
   const empty = useEditor((s) => s.elements.length === 0)
   const set = useEditor((s) => s.set)
+  const fullscreen = useSyncExternalStore(onFullscreenChange, () => document.fullscreenElement !== null)
   const [menu, setMenu] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -29,16 +35,11 @@ export default function Header({ openDialog }: { openDialog: (d: DialogName) => 
   }, [menu])
 
   const items: { label: string; icon: LucideIcon; run: () => void; keys?: string; disabled?: boolean }[] = [
-    { label: 'Abrir archivo', icon: FolderOpen, run: pickFile, keys: 'Ctrl O' },
-    { label: 'Guardar archivo', icon: Save, run: saveFile, keys: 'Ctrl S', disabled: empty },
+    { label: 'Abrir archivo', icon: FolderOpen, run: () => void pickFile(), keys: 'Ctrl O' },
+    { label: 'Guardar archivo', icon: Save, run: () => void saveFile(), keys: 'Ctrl S', disabled: empty },
+    { label: 'Guardar como', icon: SaveAll, run: () => void saveFile(true), keys: 'Ctrl Mayús S', disabled: empty },
     { label: 'Atajos de teclado', icon: Keyboard, run: () => openDialog('help'), keys: '?' },
-    {
-      label: 'Vaciar lienzo', icon: Trash2, disabled: empty,
-      run: () => {
-        useEditor.getState().change(() => [], [])
-        set({ notice: 'Lienzo vacío. Con deshacer vuelve todo.' })
-      },
-    },
+    { label: 'Vaciar lienzo', icon: Trash2, run: clearCanvas, disabled: empty },
   ]
 
   return (
@@ -57,7 +58,7 @@ export default function Header({ openDialog }: { openDialog: (d: DialogName) => 
         <div ref={menuRef}>
           <IconButton label="Menú" aria-expanded={menu} onClick={() => setMenu(!menu)}><Menu size={20} /></IconButton>
           {menu && (
-            <div className={`${panel} absolute top-full left-0 z-10 mt-2 flex w-64 flex-col rounded-2xl p-1.5`}>
+            <div className={`${panel} absolute top-full left-0 z-10 mt-2 flex w-72 flex-col rounded-2xl p-1.5`}>
               {items.map(({ label, icon: Icon, run, keys, disabled }) => (
                 <button key={label} type="button" disabled={disabled}
                   onClick={() => {
@@ -75,6 +76,12 @@ export default function Header({ openDialog }: { openDialog: (d: DialogName) => 
         </div>
       </header>
       <div className={`${panel} absolute top-4 right-4 flex h-14 items-center gap-1 rounded-2xl px-1.5`}>
+        {document.fullscreenEnabled && (
+          <IconButton label={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'} className="max-md:hidden"
+            onClick={() => void toggleFullscreen()}>
+            {fullscreen ? <Minimize size={20} /> : <Maximize size={20} />}
+          </IconButton>
+        )}
         <IconButton label={theme === 'eclipse' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
           onClick={() => set({ theme: theme === 'eclipse' ? 'dia' : 'eclipse' })}>
           {/* La luna se corre y destapa el sol. */}

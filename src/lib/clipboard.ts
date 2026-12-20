@@ -1,7 +1,7 @@
 import type { Point } from '../types'
 import { pickElements, useEditor } from '../store/editor.store'
 import { makeText } from './create'
-import { pngBlob, svgBlob } from './export'
+import { clipboardImage } from './export'
 import { cleanElements } from './file'
 import { renderDrawing } from './render'
 import { textSize } from './text'
@@ -60,12 +60,7 @@ export async function copyImage(format: 'png' | 'svg') {
   if (!picked.length) return
   const { svg, dispose } = renderDrawing(picked, theme, exportBackground)
   try {
-    if (format === 'png') {
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob(svg, 2) })])
-    } else {
-      const text = svgBlob(svg).then(async (b) => new Blob([await b.text()], { type: 'text/plain' }))
-      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })])
-    }
+    await navigator.clipboard.write([clipboardImage(svg, format, 2)])
     notify(`${format.toUpperCase()} copiado. Ya puedes pegarlo.`)
   } catch {
     notify('El navegador no dejó copiar la imagen. Usa Exportar para descargarla.')

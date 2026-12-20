@@ -14,7 +14,7 @@ Pizarra para dibujar diagramas y sistemas completos en un lienzo infinito. Funci
 - **Bloquear elementos** y menú de clic derecho con capas, copiar como PNG o SVG y más.
 - **Tema oscuro y claro.** Los dibujos se adaptan al cambiar.
 - **Exporta a PNG o SVG,** con o sin fondo, todo o solo la selección.
-- **Guardado automático** en el navegador, y archivos `.eclipsedraw` para llevar o compartir.
+- **Todo en tu equipo:** guardado automático en el navegador y archivos `.eclipsedraw` (JSON) que eliges dónde poner. No se envía nada a ningún servidor.
 
 Pulsa `?` en la app para ver los atajos.
 

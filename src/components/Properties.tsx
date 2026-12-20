@@ -124,7 +124,7 @@ export default function Properties() {
         </IconButton>
       </div>
       <aside aria-label="Propiedades"
-        className={`${panel} pointer-events-auto flex max-h-[calc(100dvh-180px)] w-60 flex-col gap-4 overflow-auto rounded-2xl p-4
+        className={`${panel} pointer-events-auto flex max-h-[calc(100dvh-180px)] w-60 scroll flex-col gap-4 rounded-2xl py-4 pr-1.5 pl-4
           ${openOnPhone ? '' : 'max-md:hidden'}`}>
         {types.has('shape') && !noFill && (
           <Swatches label="Relleno" colors={FILLS} value={shape?.fill ?? style.fill}
